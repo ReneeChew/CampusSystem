@@ -272,7 +272,7 @@ class AuthViewModel : ViewModel() {
                 error.message ?: "Profile update failed."
 
             else ->
-                "Could not complete the request. Please try again."
+                ""
         }
     }
 }

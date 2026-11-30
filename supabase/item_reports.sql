@@ -50,7 +50,23 @@ as $$
         'description', r.description,
         'has_photo', r.photo_jpeg is not null,
         'photo_base64', case when p_with_photo then encode(r.photo_jpeg, 'base64') else null end,
-        'created_at', r.created_at, 'updated_at', r.updated_at
+        'created_at', r.created_at, 'updated_at', r.updated_at,
+        'status', case
+            when lower(coalesce(r.status, '')) in ('completed', 'collected', 'closed', 'cancelled') then lower(coalesce(r.status, ''))
+            when exists (
+                select 1 from public.appointment appt
+                where appt.report_id = r.id and appt.status in ('Scheduled', 'Rescheduled')
+            ) then 'reserved'
+            else 'Available'
+        end,
+        'booking_user_id', (
+            select appt.user_id
+            from public.appointment appt
+            where appt.report_id = r.id
+              and appt.status in ('Scheduled', 'Rescheduled')
+            order by appt.created_at desc
+            limit 1
+        )
     )
     from public.item_reports r
     join public.registered_accounts a on a.id = r.owner_id

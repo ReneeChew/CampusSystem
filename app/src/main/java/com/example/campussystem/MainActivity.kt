@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -54,7 +55,10 @@ import com.example.campussystem.Screen.NotificationsScreen
 import com.example.campussystem.Screen.MyFeedbackScreen
 import com.example.campussystem.Screen.ProfileScreen
 import com.example.campussystem.Screen.SearchItemsScreen
-import com.example.campussystem.Screen.SimilarItemDetailScreen
+import com.example.campussystem.Screen.SavedItemsScreen
+import com.example.campussystem.Screen.AppointmentsScreen
+import com.example.campussystem.Screen.AdminAppointmentsScreen
+
 import com.example.campussystem.Data.RegisteredAccountRepository
 import com.example.campussystem.ViewModel.AuthViewModel
 import com.example.campussystem.ViewModel.ItemReportViewModel
@@ -75,8 +79,12 @@ class MainActivity : ComponentActivity() {
                 val itemVm: ItemReportViewModel = viewModel()
                 val itemState by itemVm.state.collectAsState()
 
+                val context = LocalContext.current
                 LaunchedEffect(state.userId) {
-                    if (state.userId == null) itemVm.clear() else itemVm.refresh()
+                    if (state.userId == null) itemVm.clear() else {
+                        itemVm.refresh()
+                        itemVm.loadRecentlyViewed(context, state.userId)
+                    }
                 }
                 DisposableEffect(state.userId) {
                     val observer = if (state.userId != null) LifecycleEventObserver { _, event ->
@@ -85,11 +93,15 @@ class MainActivity : ComponentActivity() {
                     observer?.let { lifecycle.addObserver(it) }
                     onDispose { observer?.let { lifecycle.removeObserver(it) } }
                 }
-                LaunchedEffect(state.userId, state.isAdmin, itemState.reports) {
-                    val userId = state.userId ?: return@LaunchedEffect
-                    itemVm.loadReportPhotos(itemState.reports.filter {
-                        state.isAdmin || it.ownerId == userId
-                    })
+                LaunchedEffect(state.userId, itemState.reports) {
+                    if (state.userId != null) {
+                        itemVm.loadReportPhotos(itemState.reports)
+                    }
+                }
+                LaunchedEffect(state.userId, itemState.savedItems) {
+                    if (state.userId != null) {
+                        itemVm.loadSavedItemPhotos(itemState.savedItems)
+                    }
                 }
 
                 var selectedTab by rememberSaveable(state.userId) {
@@ -137,12 +149,29 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                LaunchedEffect(itemState.message) {
+                    if (itemState.message == "Appointment scheduled successfully.") {
+                        selectedTab = "Search"
+                        itemVm.showList()
+                        homeReportFlow = false
+                        itemVm.clearFeedback()
+                        sessionSnackbarScope.launch {
+                            sessionSnackbar.showSnackbar(
+                                "Appointment scheduled successfully.",
+                                duration = SnackbarDuration.Short
+                            )
+                        }
+                    }
+                }
                 LaunchedEffect(state.userId, state.isAdmin) {
                     if (state.isAdmin && selectedTab !in
                         setOf("Stats", "Items", "Visits", "Collect", "Profile")) {
                         homeReportFlow = false
                         selectedTab = "Stats"
                     }
+                }
+                LaunchedEffect(selectedTab) {
+                    itemVm.refresh()
                 }
 
                 Box(Modifier.fillMaxSize()) {
@@ -173,9 +202,14 @@ class MainActivity : ComponentActivity() {
                                 "adminReportForm"
                             state.isAdmin && selectedTab == "Items" && itemState.page == "detail" ->
                                 "adminReportDetail"
+                            selectedTab == "Search" && itemState.page == "detail" ->
+                                "searchDetail"
+                            selectedTab == "Saved" && itemState.page == "detail" ->
+                                "savedDetail"
                             selectedTab == "My Feedback" -> "feedback"
-                            selectedTab == "Notifications" && itemState.page == "matchDetail" &&
-                                itemState.selected != null -> "matchDetail"
+                            selectedTab == "Notifications" && itemState.page == "detail" &&
+                                itemState.selected != null && itemState.fromNotifications ->
+                                "notificationsDetail"
                             selectedTab == "Notifications" -> "notifications"
                             selectedTab == "Home" && homeReportFlow && itemState.page == "form" ->
                                 "reportForm"
@@ -217,9 +251,10 @@ class MainActivity : ComponentActivity() {
                                     },
                                     label = "Screen transition"
                                 ) { (tab, inReportFlow, reportState) ->
-                                if (state.isAdmin && tab != "Profile" && tab != "Items") {
+                                if (state.isAdmin && tab != "Profile" && tab != "Items" && tab != "Visits") {
                                     ComingSoonScreen(tab)
                                 } else when (tab) {
+                                    "Visits" -> AdminAppointmentsScreen(reportState, itemVm)
                                     "Home" -> {
                                         if (inReportFlow && reportState.page != "list") {
                                             ItemReportScreen(reportState, state, itemVm) {
@@ -228,7 +263,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         } else HomeScreen(
                                             state = state,
-                                            recentSearches = emptyList(),
+                                            recentSearches = reportState.recentlyViewedItems,
                                             reportedItems = reportState.reports
                                                 .filter { it.ownerId == state.userId }
                                                 .map {
@@ -262,13 +297,15 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
 
-                                    "Search" -> SearchItemsScreen()
+                                    "Search" -> SearchItemsScreen(reportState, itemVm)
+                                    "Saved" -> SavedItemsScreen(reportState, itemVm)
+                                    "Appts" -> AppointmentsScreen(reportState, itemVm)
                                     "Items" -> ItemReportScreen(reportState.copy(page = "list"), state, itemVm) {
                                         itemVm.showList()
                                     }
-                                    "Notifications" -> if (reportState.page == "matchDetail" &&
-                                        reportState.selected != null) {
-                                        SimilarItemDetailScreen(reportState.selected) {
+                                    "Notifications" -> if (reportState.page == "detail" &&
+                                        reportState.selected != null && reportState.fromNotifications) {
+                                        ItemReportScreen(reportState, state, itemVm) {
                                             itemVm.showNotificationsList()
                                         }
                                     } else NotificationsScreen(
@@ -442,8 +479,10 @@ class MainActivity : ComponentActivity() {
                                     isLoading = destination == overlayDestination && displayedState.busy,
                                     error = displayedState.error
                                 )
-                                "matchDetail" -> displayedState.selected?.let { report ->
-                                    SimilarItemDetailScreen(report) {
+                                "notificationsDetail" -> displayedState.selected?.let {
+                                    ItemReportScreen(
+                                        displayedState.copy(page = "detail"), state, itemVm
+                                    ) {
                                         itemVm.showNotificationsList()
                                     }
                                 }
@@ -458,6 +497,20 @@ class MainActivity : ComponentActivity() {
                                     displayedState.copy(page = if (destination == "adminReportForm")
                                         "form" else "detail"), state, itemVm, itemVm::showList
                                 )
+                                "searchDetail" -> displayedState.selected?.let {
+                                    ItemReportScreen(
+                                        displayedState.copy(page = "detail"), state, itemVm
+                                    ) {
+                                        itemVm.showList()
+                                    }
+                                }
+                                "savedDetail" -> displayedState.selected?.let {
+                                    ItemReportScreen(
+                                        displayedState.copy(page = "detail"), state, itemVm
+                                    ) {
+                                        itemVm.showList()
+                                    }
+                                }
                                 else -> Box(Modifier.fillMaxSize())
                             }
                         }

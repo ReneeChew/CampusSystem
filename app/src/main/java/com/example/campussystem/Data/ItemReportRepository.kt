@@ -14,9 +14,11 @@ data class ItemReport(
     val location: String,
     val happenedOn: String,
     val description: String,
+    val status: String = "active",
     val hasPhoto: Boolean,
     val photo: ByteArray? = null,
-    val createdAt: String
+    val createdAt: String,
+    val bookingUserId: String? = null
 )
 
 data class ItemMatchNotification(
@@ -26,6 +28,40 @@ data class ItemMatchNotification(
     val lostItemName: String,
     val foundItemName: String,
     val isRead: Boolean
+)
+
+data class SavedItem(
+    val id: String,
+    val itemName: String,
+    val category: String,
+    val location: String,
+    val kind: String,
+    val happenedOn: String,
+    val description: String,
+    val hasPhoto: Boolean,
+    val note: String = "",
+    val status: String = "active",
+    val bookingUserId: String? = null
+)
+
+data class Appointment(
+    val id: String,
+    val reportId: String,
+    val itemName: String,
+    val location: String,
+    val scheduledDate: String,
+    val scheduledTime: String,
+    val status: String = "Scheduled",
+    val userName: String = "",
+    val userEmail: String = "",
+    val userId: String = ""
+)
+
+data class TimeSlotAvailability(
+    val time: String,
+    val maxCapacity: Int,
+    val bookedCount: Int,
+    val available: Boolean
 )
 
 object ItemReportRepository {
@@ -82,6 +118,108 @@ object ItemReportRepository {
         accounts.rpc("mark_item_notification_read", accounts.tokenBody().put("p_id", id))
     }
 
+    suspend fun listSavedItems(): List<SavedItem> {
+        val rows = JSONArray(accounts.rpc("list_saved_items", accounts.tokenBody()))
+        return (0 until rows.length()).map { parseSavedItem(rows.getJSONObject(it)) }
+    }
+
+    suspend fun saveItemToWatchlist(reportId: String, note: String): SavedItem {
+        val args = accounts.tokenBody()
+            .put("p_report_id", reportId)
+            .put("p_note", note)
+        return parseSavedItem(JSONObject(accounts.rpc("save_item_to_watchlist", args)))
+    }
+
+    suspend fun updateSavedNote(reportId: String, note: String) {
+        val args = accounts.tokenBody()
+            .put("p_report_id", reportId)
+            .put("p_note", note)
+        accounts.rpc("update_saved_item_note", args)
+    }
+
+    suspend fun removeFromSaved(reportId: String) {
+        val args = accounts.tokenBody().put("p_report_id", reportId)
+        accounts.rpc("remove_from_saved_items", args)
+    }
+
+    suspend fun listAppointments(): List<Appointment> {
+        val rows = JSONArray(accounts.rpc("list_appointments", accounts.tokenBody()))
+        return (0 until rows.length()).map { parseAppointment(rows.getJSONObject(it)) }
+    }
+
+    suspend fun getSlotAvailability(date: String): List<TimeSlotAvailability> {
+        val args = accounts.tokenBody().put("p_date", date)
+        val rows = JSONArray(accounts.rpc("get_slot_availability", args))
+        return (0 until rows.length()).map { i ->
+            val obj = rows.getJSONObject(i)
+            TimeSlotAvailability(
+                time = obj.getString("time"),
+                maxCapacity = obj.getInt("max_capacity"),
+                bookedCount = obj.getInt("booked_count"),
+                available = obj.getBoolean("available")
+            )
+        }
+    }
+
+    suspend fun scheduleAppointment(
+        reportId: String, itemName: String, location: String, date: String, time: String
+    ): Appointment {
+        val args = accounts.tokenBody()
+            .put("p_report_id", reportId)
+            .put("p_item_name", itemName)
+            .put("p_location", location)
+            .put("p_scheduled_date", date)
+            .put("p_scheduled_time", time)
+        return parseAppointment(JSONObject(accounts.rpc("schedule_appointment", args)))
+    }
+
+    suspend fun rescheduleAppointment(
+        appointmentId: String, newDate: String, newTime: String
+    ): Appointment {
+        val args = accounts.tokenBody()
+            .put("p_appointment_id", appointmentId)
+            .put("p_new_date", newDate)
+            .put("p_new_time", newTime)
+        return parseAppointment(JSONObject(accounts.rpc("reschedule_appointment", args)))
+    }
+
+    suspend fun cancelAppointment(appointmentId: String): Appointment {
+        val args = accounts.tokenBody().put("p_appointment_id", appointmentId)
+        return parseAppointment(JSONObject(accounts.rpc("cancel_appointment", args)))
+    }
+
+    suspend fun confirmAppointment(appointmentId: String): Appointment {
+        val args = accounts.tokenBody().put("p_appointment_id", appointmentId)
+        return parseAppointment(JSONObject(accounts.rpc("confirm_appointment", args)))
+    }
+
+    private fun parseSavedItem(row: JSONObject): SavedItem = SavedItem(
+        id = row.getString("id"),
+        itemName = row.getString("item_name"),
+        category = row.getString("category"),
+        location = row.getString("location"),
+        kind = row.getString("kind"),
+        happenedOn = row.getString("happened_on"),
+        description = row.optString("description", ""),
+        hasPhoto = row.optBoolean("has_photo", false),
+        note = row.optString("note", ""),
+        status = row.optString("status", "active"),
+        bookingUserId = row.optString("booking_user_id").takeIf { !row.isNull("booking_user_id") && it.isNotBlank() }
+    )
+
+    private fun parseAppointment(row: JSONObject): Appointment = Appointment(
+        id = row.getString("id"),
+        reportId = row.getString("report_id"),
+        itemName = row.getString("item_name"),
+        location = row.getString("location"),
+        scheduledDate = row.getString("scheduled_date"),
+        scheduledTime = row.getString("scheduled_time"),
+        status = row.optString("status", "Scheduled"),
+        userName = row.optString("user_name", ""),
+        userEmail = row.optString("user_email", ""),
+        userId = row.optString("user_id", "")
+    )
+
     private fun parseReport(row: JSONObject): ItemReport {
         val photo = row.optString("photo_base64")
             .takeIf { !row.isNull("photo_base64") && it.isNotEmpty() }
@@ -98,7 +236,9 @@ object ItemReportRepository {
             description = row.getString("description"),
             hasPhoto = row.getBoolean("has_photo"),
             photo = photo,
-            createdAt = row.getString("created_at")
+            createdAt = row.getString("created_at"),
+            status = row.optString("status", "active"),
+            bookingUserId = row.optString("booking_user_id").takeIf { !row.isNull("booking_user_id") && it.isNotBlank() }
         )
     }
 }

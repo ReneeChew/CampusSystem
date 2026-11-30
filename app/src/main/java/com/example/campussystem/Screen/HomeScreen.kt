@@ -107,7 +107,7 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-        Text("Recent items", fontSize = 18.sp, fontWeight = FontWeight.Bold,color = textColor)
+        Text("Recently Viewed Found Items", fontSize = 18.sp, fontWeight = FontWeight.Bold,color = textColor)
         Spacer(Modifier.height(8.dp))
 
         if (recentSearches.isEmpty()) {
@@ -120,7 +120,7 @@ fun HomeScreen(
 
         if (reportedItems.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
-            Text("Item reported", fontSize = 18.sp, fontWeight = FontWeight.Bold,color = textColor)
+            Text("My Lost Item Reports", fontSize = 18.sp, fontWeight = FontWeight.Bold,color = textColor)
             Spacer(Modifier.height(8.dp))
 
             reportedItems.forEach { item ->

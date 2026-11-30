@@ -1,10 +1,15 @@
 package com.example.campussystem.ViewModel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.campussystem.Data.Appointment
 import com.example.campussystem.Data.ItemMatchNotification
 import com.example.campussystem.Data.ItemReport
 import com.example.campussystem.Data.ItemReportRepository
+import com.example.campussystem.Data.RecentlyViewedStore
+import com.example.campussystem.Data.SavedItem
+import com.example.campussystem.Screen.HomeItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -16,14 +21,20 @@ data class ItemReportUiState(
     val reportPhotos: Map<String, ByteArray> = emptyMap(),
     val photoLoadFinishedIds: Set<String> = emptySet(),
     val notifications: List<ItemMatchNotification> = emptyList(),
+    val savedItems: List<SavedItem> = emptyList(),
+    val appointments: List<Appointment> = emptyList(),
     val selected: ItemReport? = null,
     val draftKind: String = "lost",
     val draftPhoto: ByteArray? = null,
     val busy: Boolean = false,
     val error: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    val fromNotifications: Boolean = false,
+    val recentlyViewedIds: List<String> = emptyList(),
+    val recentlyViewedItems: List<HomeItem> = emptyList()
 ) {
     val unreadCount: Int get() = notifications.count { !it.isRead }
+    val currentUserId: String? get() = com.example.campussystem.Data.RegisteredAccountRepository.currentId()
 }
 
 class ItemReportViewModel : ViewModel() {
@@ -65,6 +76,31 @@ class ItemReportViewModel : ViewModel() {
         }
     }
 
+    fun loadSavedItemPhotos(savedItems: List<SavedItem>) {
+        savedItems.filter { it.hasPhoto }.forEach { item ->
+            if (_state.value.reportPhotos.containsKey(item.id) ||
+                _state.value.photoLoadFinishedIds.contains(item.id) ||
+                !loadingPhotoIds.add(item.id)) return@forEach
+            viewModelScope.launch {
+                try {
+                    val photo = ItemReportRepository.get(item.id).photo
+                    if (photo != null && _state.value.savedItems.any { it.id == item.id }) {
+                        _state.value = _state.value.copy(
+                            reportPhotos = _state.value.reportPhotos + (item.id to photo)
+                        )
+                    }
+                } catch (_: Exception) {
+                    // Keep the no-photo placeholder if this image cannot be loaded.
+                } finally {
+                    loadingPhotoIds.remove(item.id)
+                    _state.value = _state.value.copy(
+                        photoLoadFinishedIds = _state.value.photoLoadFinishedIds + item.id
+                    )
+                }
+            }
+        }
+    }
+
     fun clearFeedback() {
         _state.value = _state.value.copy(error = null, message = null)
     }
@@ -77,7 +113,7 @@ class ItemReportViewModel : ViewModel() {
 
     fun showList() {
         _state.value = _state.value.copy(
-            page = "list", selected = null, draftPhoto = null, error = null
+            page = "list", selected = null, draftPhoto = null, error = null, fromNotifications = false
         )
         refresh()
     }
@@ -110,7 +146,7 @@ class ItemReportViewModel : ViewModel() {
 
     fun openReport(id: String) = runTask {
         val report = ItemReportRepository.get(id)
-        _state.value = _state.value.copy(page = "detail", selected = report)
+        _state.value = _state.value.copy(page = "detail", selected = report, fromNotifications = false)
     }
 
     fun showNotifications() = runTask {
@@ -119,16 +155,16 @@ class ItemReportViewModel : ViewModel() {
     }
 
     fun showNotificationsList() {
-        _state.value = _state.value.copy(page = "list", selected = null, error = null)
+        _state.value = _state.value.copy(page = "list", selected = null, error = null, fromNotifications = false)
     }
 
     fun openMatch(notification: ItemMatchNotification) {
-        _state.value = _state.value.copy(page = "list", selected = null)
+        _state.value = _state.value.copy(page = "list", selected = null, fromNotifications = false)
         runTask {
             val report = ItemReportRepository.get(notification.foundReportId)
             ItemReportRepository.markRead(notification.id)
             refreshData()
-            _state.value = _state.value.copy(page = "matchDetail", selected = report)
+            _state.value = _state.value.copy(page = "detail", selected = report, fromNotifications = true)
         }
     }
 
@@ -166,18 +202,179 @@ class ItemReportViewModel : ViewModel() {
         )
     }
 
+    fun saveItemToWatchlist(report: ItemReport, note: String) = runTask {
+        val saved = ItemReportRepository.saveItemToWatchlist(report.id, note)
+        val existing = _state.value.savedItems.find { it.id == report.id }
+        val updated = if (existing != null) {
+            _state.value.savedItems.map { if (it.id == report.id) saved else it }
+        } else {
+            _state.value.savedItems + saved
+        }
+        _state.value = _state.value.copy(
+            savedItems = updated,
+            message = "Item added to saved watchlist."
+        )
+    }
+
+    fun updateSavedNote(reportId: String, newNote: String) = runTask {
+        runCatching { ItemReportRepository.updateSavedNote(reportId, newNote) }
+        val updated = _state.value.savedItems.map {
+            if (it.id == reportId) it.copy(note = newNote) else it
+        }
+        _state.value = _state.value.copy(
+            savedItems = updated,
+            message = "Watchlist note updated."
+        )
+    }
+
+    fun removeFromSaved(reportId: String) = runTask {
+        runCatching { ItemReportRepository.removeFromSaved(reportId) }
+        val updated = _state.value.savedItems.filter { it.id != reportId }
+        _state.value = _state.value.copy(
+            savedItems = updated,
+            message = "Item removed from saved."
+        )
+    }
+
+    fun scheduleAppointment(reportId: String, itemName: String, location: String, date: String, time: String) = runTask {
+        ItemReportRepository.scheduleAppointment(reportId, itemName, location, date, time)
+        refreshData()
+        val currentSelected = _state.value.selected
+        val refreshedSelected = if (currentSelected != null && currentSelected.id == reportId) {
+            runCatching { ItemReportRepository.get(reportId) }.getOrNull() ?: currentSelected.copy(status = "reserved")
+        } else currentSelected
+        _state.value = _state.value.copy(
+            selected = refreshedSelected,
+            message = "Appointment scheduled successfully."
+        )
+    }
+
+    fun rescheduleAppointment(appointmentId: String, newDate: String, newTime: String) = runTask {
+        val appt = ItemReportRepository.rescheduleAppointment(appointmentId, newDate, newTime)
+        refreshData()
+        val currentSelected = _state.value.selected
+        val refreshedSelected = if (currentSelected != null && currentSelected.id == appt.reportId) {
+            runCatching { ItemReportRepository.get(appt.reportId) }.getOrNull() ?: currentSelected.copy(status = "reserved")
+        } else currentSelected
+        _state.value = _state.value.copy(
+            selected = refreshedSelected,
+            message = "Appointment rescheduled successfully."
+        )
+    }
+
+    fun cancelAppointment(appointmentId: String) = runTask {
+        val appt = ItemReportRepository.cancelAppointment(appointmentId)
+        refreshData()
+        val currentSelected = _state.value.selected
+        val refreshedSelected = if (currentSelected != null && currentSelected.id == appt.reportId) {
+            runCatching { ItemReportRepository.get(appt.reportId) }.getOrNull() ?: currentSelected.copy(status = "Available")
+        } else currentSelected
+        _state.value = _state.value.copy(
+            selected = refreshedSelected,
+            message = "Appointment cancelled."
+        )
+    }
+
+    fun confirmAppointment(appointmentId: String) = runTask {
+        val appt = ItemReportRepository.confirmAppointment(appointmentId)
+        refreshData()
+        val currentSelected = _state.value.selected
+        val refreshedSelected = if (currentSelected != null && currentSelected.id == appt.reportId) {
+            val fetched = runCatching { ItemReportRepository.get(appt.reportId) }.getOrNull()
+            val hasActiveAppts = _state.value.appointments.any { it.reportId == appt.reportId && (it.status.equals("Scheduled", ignoreCase = true) || it.status.equals("Rescheduled", ignoreCase = true)) }
+            fetched?.copy(status = if (hasActiveAppts) "reserved" else "Available") ?: currentSelected.copy(status = "Available")
+        } else currentSelected
+        _state.value = _state.value.copy(
+            selected = refreshedSelected,
+            message = "Appointment completed successfully."
+        )
+    }
+
+    fun loadRecentlyViewed(context: Context, userId: String?) {
+        val ids = RecentlyViewedStore.getRecentIds(context, userId)
+        _state.value = _state.value.copy(recentlyViewedIds = ids)
+        resolveRecentItems(ids)
+    }
+
+    fun recordRecentlyViewed(context: Context, userId: String?, itemId: String) {
+        RecentlyViewedStore.recordView(context, userId, itemId)
+        val ids = RecentlyViewedStore.getRecentIds(context, userId)
+        _state.value = _state.value.copy(recentlyViewedIds = ids)
+        resolveRecentItems(ids)
+    }
+
+    private fun resolveRecentItems(ids: List<String>) {
+        viewModelScope.launch {
+            val items = mutableListOf<HomeItem>()
+            for (id in ids) {
+                val existingReport = _state.value.reports.find { it.id == id }
+                val existingSaved = _state.value.savedItems.find { it.id == id }
+                if (existingReport != null) {
+                    items.add(
+                        HomeItem(
+                            id = existingReport.id,
+                            title = existingReport.itemName,
+                            location = existingReport.location,
+                            photo = _state.value.reportPhotos[existingReport.id],
+                            photoLoading = existingReport.hasPhoto &&
+                                !_state.value.reportPhotos.containsKey(existingReport.id) &&
+                                existingReport.id !in _state.value.photoLoadFinishedIds
+                        )
+                    )
+                } else if (existingSaved != null) {
+                    items.add(
+                        HomeItem(
+                            id = existingSaved.id,
+                            title = existingSaved.itemName,
+                            location = existingSaved.location,
+                            photo = _state.value.reportPhotos[existingSaved.id],
+                            photoLoading = existingSaved.hasPhoto &&
+                                !_state.value.reportPhotos.containsKey(existingSaved.id) &&
+                                existingSaved.id !in _state.value.photoLoadFinishedIds
+                        )
+                    )
+                } else {
+                    runCatching {
+                        val report = ItemReportRepository.get(id)
+                        items.add(
+                            HomeItem(
+                                id = report.id,
+                                title = report.itemName,
+                                location = report.location,
+                                photo = report.photo,
+                                photoLoading = false
+                            )
+                        )
+                    }.onFailure {
+                        // Handle safely without crashing if item no longer exists
+                    }
+                }
+            }
+            _state.value = _state.value.copy(recentlyViewedItems = items)
+        }
+    }
+
     private suspend fun refreshData() {
         val reports = ItemReportRepository.list()
         val notifications = ItemReportRepository.notifications()
-        val reportIds = reports.map { it.id }.toSet()
+        val savedItems = runCatching { ItemReportRepository.listSavedItems() }.getOrElse { _state.value.savedItems }
+        val appointments = runCatching { ItemReportRepository.listAppointments() }.getOrElse { _state.value.appointments }
+        val reportIds = (reports.map { it.id } + savedItems.map { it.id }).toSet()
         _state.value = _state.value.copy(
             reports = reports,
             notifications = notifications,
+            savedItems = savedItems,
+            appointments = appointments,
             reportPhotos = _state.value.reportPhotos.filterKeys { it in reportIds },
             photoLoadFinishedIds = _state.value.photoLoadFinishedIds.filterTo(mutableSetOf()) {
                 it in reportIds
             }
         )
+        resolveRecentItems(_state.value.recentlyViewedIds)
+    }
+
+    suspend fun getSlotAvailability(date: String): List<com.example.campussystem.Data.TimeSlotAvailability> {
+        return ItemReportRepository.getSlotAvailability(date)
     }
 
     private fun runTask(block: suspend () -> Unit) {
