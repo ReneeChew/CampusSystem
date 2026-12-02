@@ -50,6 +50,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.example.campussystem.Screen.AuthScreen
 import com.example.campussystem.Screen.HomeScreen
 import com.example.campussystem.Screen.HomeItem
+import com.example.campussystem.Screen.ItemStatusInfo
 import com.example.campussystem.Screen.ItemReportScreen
 import com.example.campussystem.Screen.NotificationsScreen
 import com.example.campussystem.Screen.MyFeedbackScreen
@@ -58,9 +59,14 @@ import com.example.campussystem.Screen.SearchItemsScreen
 import com.example.campussystem.Screen.SavedItemsScreen
 import com.example.campussystem.Screen.AppointmentsScreen
 import com.example.campussystem.Screen.AdminAppointmentsScreen
+import com.example.campussystem.Screen.AdminCollectionScreen
+import com.example.campussystem.Screen.AdminFeedbackScreen
+import com.example.campussystem.Screen.AdminStatsScreen
 
+import com.example.campussystem.Data.FeedbackRepository
 import com.example.campussystem.Data.RegisteredAccountRepository
 import com.example.campussystem.ViewModel.AuthViewModel
+import com.example.campussystem.ViewModel.CollectionRecordViewModel
 import com.example.campussystem.ViewModel.ItemReportViewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -71,6 +77,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         RegisteredAccountRepository.initialize(applicationContext)
+        FeedbackRepository.initialize(applicationContext)
 
         setContent {
             MaterialTheme {
@@ -78,6 +85,8 @@ class MainActivity : ComponentActivity() {
                 val state by vm.state.collectAsState()
                 val itemVm: ItemReportViewModel = viewModel()
                 val itemState by itemVm.state.collectAsState()
+                val collectionVm: CollectionRecordViewModel = viewModel()
+                val collectionState by collectionVm.state.collectAsState()
 
                 val context = LocalContext.current
                 LaunchedEffect(state.userId) {
@@ -165,7 +174,7 @@ class MainActivity : ComponentActivity() {
                 }
                 LaunchedEffect(state.userId, state.isAdmin) {
                     if (state.isAdmin && selectedTab !in
-                        setOf("Stats", "Items", "Visits", "Collect", "Profile")) {
+                        setOf("Stats", "Items", "Visits", "Collect", "CollectHistory", "Profile", "AdminFeedback")) {
                         homeReportFlow = false
                         selectedTab = "Stats"
                     }
@@ -198,6 +207,8 @@ class MainActivity : ComponentActivity() {
                             indicatorColor = AppBackground
                         )
                         val overlayDestination = when {
+                            state.isAdmin && selectedTab == "AdminFeedback" ->
+                                "adminFeedback"
                             state.isAdmin && selectedTab == "Items" && itemState.page == "form" ->
                                 "adminReportForm"
                             state.isAdmin && selectedTab == "Items" && itemState.page == "detail" ->
@@ -218,7 +229,9 @@ class MainActivity : ComponentActivity() {
                             else -> null
                         }
                         val baseTab = if (overlayDestination != null ||
-                            selectedTab in setOf("My Feedback", "Notifications")) "Home" else selectedTab
+                            selectedTab in setOf("My Feedback", "Notifications", "AdminFeedback")) {
+                            if (state.isAdmin) "Stats" else "Home"
+                        } else selectedTab
                         val overlaySnapshots = remember(state.userId) {
                             mutableStateMapOf<String, com.example.campussystem.ViewModel.ItemReportUiState>()
                         }
@@ -251,9 +264,36 @@ class MainActivity : ComponentActivity() {
                                     },
                                     label = "Screen transition"
                                 ) { (tab, inReportFlow, reportState) ->
-                                if (state.isAdmin && tab != "Profile" && tab != "Items" && tab != "Visits") {
+                                if (state.isAdmin && tab != "Profile" && tab != "Items" && tab != "Visits" && tab != "Stats" && tab != "Collect" && tab != "CollectHistory") {
                                     ComingSoonScreen(tab)
                                 } else when (tab) {
+                                    "Collect", "CollectHistory" -> AdminCollectionScreen(
+                                        reportState = reportState,
+                                        reportVm = itemVm,
+                                        collectionState = collectionState,
+                                        collectionVm = collectionVm,
+                                        initialTab = if (tab == "CollectHistory") 1 else 0
+                                    )
+                                    "Stats" -> AdminStatsScreen(
+                                        state = reportState,
+                                        onNavigateToLost = {
+                                            itemVm.setListFilter("Lost")
+                                            selectedTab = "Items"
+                                        },
+                                        onNavigateToFound = {
+                                            itemVm.setListFilter("Found")
+                                            selectedTab = "Items"
+                                        },
+                                        onNavigateToVisits = {
+                                            selectedTab = "Visits"
+                                        },
+                                        onNavigateToCollect = {
+                                            selectedTab = "CollectHistory"
+                                        },
+                                        onViewAllFeedback = {
+                                            selectedTab = "AdminFeedback"
+                                        }
+                                    )
                                     "Visits" -> AdminAppointmentsScreen(reportState, itemVm)
                                     "Home" -> {
                                         if (inReportFlow && reportState.page != "list") {
@@ -265,15 +305,28 @@ class MainActivity : ComponentActivity() {
                                             state = state,
                                             recentSearches = reportState.recentlyViewedItems,
                                             reportedItems = reportState.reports
-                                                .filter { it.ownerId == state.userId }
+                                                .filter { it.ownerId == state.userId && it.kind.equals("lost", ignoreCase = true) }
                                                 .map {
-                                                HomeItem(it.id, it.itemName, it.location,
-                                                    reportState.reportPhotos[it.id],
-                                                    it.hasPhoto &&
+                                                HomeItem(
+                                                    id = it.id,
+                                                    title = it.itemName,
+                                                    location = it.location,
+                                                    photo = reportState.reportPhotos[it.id],
+                                                    photoLoading = it.hasPhoto &&
                                                         !reportState.reportPhotos.containsKey(it.id) &&
-                                                        it.id !in reportState.photoLoadFinishedIds)
+                                                        it.id !in reportState.photoLoadFinishedIds,
+                                                    statusInfo = ItemStatusInfo(
+                                                        label = "Lost",
+                                                        containerColor = Color(0xFFFDE9E7),
+                                                        contentColor = Color(0xFFB42318),
+                                                        canBook = false,
+                                                        isReserved = false,
+                                                        isMyAppointment = false
+                                                    )
+                                                )
                                             },
-                                            hasUnreadMessages = reportState.unreadCount > 0,
+                                            hasUnreadMessages = reportState.unreadCount > 0 ||
+                                                (state.userId?.let { uid -> FeedbackRepository.getUserNotifications(uid).any { !it.isRead } } ?: false),
                                             onSubmitLost = {
                                                 itemVm.newReport("lost")
                                                 homeReportFlow = true
@@ -283,7 +336,7 @@ class MainActivity : ComponentActivity() {
                                                 homeReportFlow = true
                                             },
                                             onViewReports = {
-                                                selectedTab = "My Feedback"
+                                                selectedTab = if (state.isAdmin) "AdminFeedback" else "My Feedback"
                                             },
                                             onNotifications = {
                                                 itemVm.showNotificationsList()
@@ -310,15 +363,23 @@ class MainActivity : ComponentActivity() {
                                         }
                                     } else NotificationsScreen(
                                         notifications = reportState.notifications,
+                                        userId = state.userId ?: "",
                                         onBack = {
                                             itemVm.showNotificationsList()
                                             selectedTab = "Home"
                                         },
                                         onOpen = itemVm::openMatch,
+                                        onOpenFeedback = {
+                                            selectedTab = "My Feedback"
+                                        },
                                         isLoading = reportState.busy,
                                         error = reportState.error
                                     )
-                                    "My Feedback" -> MyFeedbackScreen {
+                                    "My Feedback" -> MyFeedbackScreen(
+                                        userId = state.userId ?: "",
+                                        userName = state.profile?.fullName ?: "Student",
+                                        userEmail = state.email
+                                    ) {
                                         selectedTab = "Home"
                                     }
                                     "Profile" -> ProfileScreen(state, vm)
@@ -468,14 +529,25 @@ class MainActivity : ComponentActivity() {
                             val displayedState = if (destination == overlayDestination) itemState
                                 else overlaySnapshots[destination] ?: itemState
                             when (destination) {
-                                "feedback" -> MyFeedbackScreen { selectedTab = "Home" }
+                                "adminFeedback" -> AdminFeedbackScreen {
+                                    selectedTab = "Stats"
+                                }
+                                "feedback" -> MyFeedbackScreen(
+                                    userId = state.userId ?: "",
+                                    userName = state.profile?.fullName ?: "Student",
+                                    userEmail = state.email
+                                ) { selectedTab = "Home" }
                                 "notifications" -> NotificationsScreen(
                                     notifications = displayedState.notifications,
+                                    userId = state.userId ?: "",
                                     onBack = {
                                         itemVm.showNotificationsList()
                                         selectedTab = "Home"
                                     },
                                     onOpen = itemVm::openMatch,
+                                    onOpenFeedback = {
+                                        selectedTab = "My Feedback"
+                                    },
                                     isLoading = destination == overlayDestination && displayedState.busy,
                                     error = displayedState.error
                                 )

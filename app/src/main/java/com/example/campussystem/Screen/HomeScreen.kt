@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.campussystem.Data.ItemReport
 import com.example.campussystem.ViewModel.AuthUiState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -32,7 +33,9 @@ data class HomeItem(
     val title: String,
     val location: String,
     val photo: ByteArray? = null,
-    val photoLoading: Boolean = false
+    val photoLoading: Boolean = false,
+    val statusInfo: ItemStatusInfo? = null,
+    val report: ItemReport? = null
 )
 
 @Composable
@@ -111,10 +114,21 @@ fun HomeScreen(
         Spacer(Modifier.height(8.dp))
 
         if (recentSearches.isEmpty()) {
-            Text("No recently searched items", color = Color.Gray, fontSize = 16.sp)
+            Text("No recently viewed items", color = Color.Gray, fontSize = 16.sp)
         } else {
             recentSearches.forEach { item ->
-                HomeItemCard(item) { onViewItem(item.id) }
+                if (item.report != null && item.statusInfo != null) {
+                    SearchResultCard(
+                        report = item.report,
+                        photo = item.photo,
+                        photoLoading = item.photoLoading,
+                        statusInfo = item.statusInfo,
+                        onClick = { onViewItem(item.id) }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                } else {
+                    HomeItemCard(item) { onViewItem(item.id) }
+                }
             }
         }
 
@@ -146,7 +160,9 @@ private fun HomeItemCard(item: HomeItem, onClick: () -> Unit) {
         shape = RoundedCornerShape(12.dp)
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
@@ -171,9 +187,14 @@ private fun HomeItemCard(item: HomeItem, onClick: () -> Unit) {
 
             Spacer(Modifier.width(10.dp))
 
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(item.title, color = Color(0xFF17233A), fontSize = 16.sp)
                 Text(item.location, color = Color.Gray, fontSize = 14.sp)
+            }
+
+            if (item.statusInfo != null) {
+                Spacer(Modifier.width(8.dp))
+                ItemStatusBadge(statusInfo = item.statusInfo)
             }
         }
     }

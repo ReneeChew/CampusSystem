@@ -313,32 +313,6 @@ private fun ReportCard(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-            } else if (report.kind.equals("lost", ignoreCase = true) && (auth.isAdmin || report.ownerId == auth.userId)) {
-                val lostStatusLabel = when {
-                    report.status.equals("completed", ignoreCase = true) ||
-                    report.status.equals("collected", ignoreCase = true) ||
-                    report.status.equals("resolved", ignoreCase = true) -> "Resolved"
-                    report.status.equals("closed", ignoreCase = true) -> "Closed"
-                    else -> "Active"
-                }
-                val lostStatusColor = when (lostStatusLabel) {
-                    "Resolved" -> Color(0xFF167347)
-                    "Closed" -> Color(0xFF6B7280)
-                    else -> Color(0xFF2878BB)
-                }
-                Surface(
-                    color = lostStatusColor.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        "Status: $lostStatusLabel",
-                        color = lostStatusColor,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
             }
         }
     }
@@ -367,9 +341,28 @@ private fun ItemForm(
     var localError by rememberSaveable(editing?.id, state.page) { mutableStateOf<String?>(null) }
     var showFieldErrors by rememberSaveable(editing?.id, state.page) { mutableStateOf(false) }
     var categoryExpanded by remember { mutableStateOf(false) }
-    val nameError = if (showFieldErrors && name.isBlank()) "Item required" else null
+
+    fun validateText(input: String, label: String): String? {
+        val trimmed = input.trim()
+        if (trimmed.isBlank()) return "$label required"
+        val letterCount = trimmed.count { it.isLetter() }
+        val hasWord = Regex("[a-zA-Z]{2,}").containsMatchIn(trimmed)
+        if (!hasWord || letterCount < 2) return "Enter valid $label"
+        val consecutiveConsonants = Regex("(?i)[bcdfghjklmnpqrstvwxyz]{5,}")
+        if (consecutiveConsonants.containsMatchIn(trimmed)) return "Enter valid $label"
+        return null
+    }
+
+    val nameError = if (showFieldErrors) validateText(name, "Item name") else null
     val categoryError = if (showFieldErrors && category.isBlank()) "Category required" else null
-    val locationError = if (showFieldErrors && location.isBlank()) "Location required" else null
+    val locationError = if (showFieldErrors) validateText(location, "Location") else null
+    val descriptionError = if (showFieldErrors && description.isNotBlank()) {
+        val trimmed = description.trim()
+        val letterCount = trimmed.count { it.isLetter() }
+        val hasWord = Regex("[a-zA-Z]{2,}").containsMatchIn(trimmed)
+        val consecutiveConsonants = Regex("(?i)[bcdfghjklmnpqrstvwxyz]{5,}")
+        if (!hasWord || letterCount < 2 || consecutiveConsonants.containsMatchIn(trimmed)) "Enter valid description" else null
+    } else null
     val parsedDate = runCatching { LocalDate.parse(date.trim()) }.getOrNull()
     val dateError = when {
         !showFieldErrors -> null
@@ -481,7 +474,7 @@ private fun ItemForm(
             }
         }
         FormField("Description (optional)", description,
-            { description = it; localError = null }, singleLine = false)
+            { description = it; localError = null }, singleLine = false, error = descriptionError)
         Feedback(state, vm)
         localError?.let { Text(it, color = ItemError, fontSize = 12.sp) }
         Button(
@@ -489,8 +482,8 @@ private fun ItemForm(
                 showFieldErrors = true
                 localError = if (photo != null && photo!!.size > 5 * 1024 * 1024)
                     "Photo must be 5 MB or smaller." else null
-                if (name.isNotBlank() && category.isNotBlank() && location.isNotBlank() &&
-                    parsedDate != null && !parsedDate.isAfter(LocalDate.now()) && localError == null
+                if (nameError == null && categoryError == null && locationError == null &&
+                    descriptionError == null && dateError == null && localError == null
                 ) vm.saveReport(
                     kind, name.trim(), category.trim(), location.trim(),
                     date.trim(), description.trim(), photo
@@ -567,6 +560,12 @@ private fun ItemDetail(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(report.id) {
+        if (report.kind.equals("found", ignoreCase = true)) {
+            vm.recordRecentlyViewed(context, auth.userId ?: state.currentUserId, report.id)
+        }
+    }
+
     LaunchedEffect(showScheduleDialog) {
         if (showScheduleDialog) {
             selectedDate = getInitialAvailableDate().toString()
@@ -602,6 +601,19 @@ private fun ItemDetail(
                 DetailField("Location", report.location)
                 DetailField(if (report.kind == "lost") "Date lost" else "Date found", report.happenedOn)
                 DetailField("Description", report.description.ifBlank { "No description." })
+            }
+        }
+
+        if (auth.isAdmin && report.kind.equals("lost", ignoreCase = true)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Submitted By", color = ItemText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    DetailField("User Name", report.ownerName.ifBlank { "Unknown" })
+                    DetailField("Email", report.ownerEmail.ifBlank { "No email" })
+                }
             }
         }
 
@@ -687,33 +699,7 @@ private fun ItemDetail(
             }
         }
 
-        if (report.kind.equals("lost", ignoreCase = true) && (auth.isAdmin || report.ownerId == auth.userId)) {
-            val lostStatusLabel = when {
-                report.status.equals("completed", ignoreCase = true) ||
-                report.status.equals("collected", ignoreCase = true) ||
-                report.status.equals("resolved", ignoreCase = true) -> "Resolved"
-                report.status.equals("closed", ignoreCase = true) -> "Closed"
-                else -> "Active"
-            }
-            val lostStatusColor = when (lostStatusLabel) {
-                "Resolved" -> Color(0xFF167347)
-                "Closed" -> Color(0xFF6B7280)
-                else -> Color(0xFF2878BB)
-            }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = lostStatusColor.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text(
-                    "Status: $lostStatusLabel",
-                    color = lostStatusColor,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-        }
+
 
         val canEditOrDelete = if (report.kind.equals("lost", ignoreCase = true)) {
             // Admin can view all Lost Item details but CANNOT edit or delete Lost Item reports.

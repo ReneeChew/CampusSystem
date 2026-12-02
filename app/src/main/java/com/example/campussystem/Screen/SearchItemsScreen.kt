@@ -248,9 +248,9 @@ fun SearchItemsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
 }
 
 @Composable
-private fun SearchResultCard(
+fun SearchResultCard(
     report: ItemReport, photo: ByteArray?, photoLoading: Boolean,
-    isSaved: Boolean, statusInfo: ItemStatusInfo, onToggleSave: () -> Unit,
+    isSaved: Boolean = false, statusInfo: ItemStatusInfo, onToggleSave: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val image = remember(photo) {
@@ -284,12 +284,14 @@ private fun SearchResultCard(
                     Text(report.category, color = SearchBlue, fontSize = 12.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(onClick = onToggleSave, enabled = statusInfo.canBook || isSaved) {
-                    Icon(
-                        if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                        contentDescription = "Save to watchlist",
-                        tint = if (!statusInfo.canBook && !isSaved) Color.LightGray else if (isSaved) SearchBlue else Color.Gray
-                    )
+                if (onToggleSave != null) {
+                    IconButton(onClick = onToggleSave, enabled = statusInfo.canBook || isSaved) {
+                        Icon(
+                            if (isSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                            contentDescription = "Save to watchlist",
+                            tint = if (!statusInfo.canBook && !isSaved) Color.LightGray else if (isSaved) SearchBlue else Color.Gray
+                        )
+                    }
                 }
             }
             if (report.kind.equals("found", ignoreCase = true)) {

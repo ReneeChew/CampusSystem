@@ -763,7 +763,7 @@ returns jsonb language sql security definer set search_path = ''
 as $$
     select jsonb_build_object(
         'id', r.id, 'owner_id', r.owner_id,
-        'owner_name', a.full_name, 'kind', r.kind,
+        'owner_name', a.full_name, 'owner_email', a.email, 'kind', r.kind,
         'item_name', r.item_name, 'category', r.category,
         'location', r.location, 'happened_on', r.happened_on,
         'description', r.description,
@@ -771,21 +771,28 @@ as $$
         'photo_base64', case when p_with_photo then encode(r.photo_jpeg, 'base64') else null end,
         'created_at', r.created_at, 'updated_at', r.updated_at,
         'status', case
-            when exists (
-                select 1 from public.appointment appt
-                where appt.report_id = r.id and appt.status in ('Scheduled', 'Rescheduled')
-            ) then 'reserved'
-            when lower(r.status) in ('completed', 'collected', 'closed', 'cancelled') then lower(r.status)
-            else 'Available'
+            when r.kind = 'found' then
+                case
+                    when exists (
+                        select 1 from public.appointment appt
+                        where appt.report_id = r.id and appt.status in ('Scheduled', 'Rescheduled')
+                    ) then 'reserved'
+                    when lower(r.status) in ('completed', 'collected', 'closed', 'cancelled') then lower(r.status)
+                    else 'Available'
+                end
+            else 'active'
         end,
-        'booking_user_id', (
-            select appt.user_id
-            from public.appointment appt
-            where appt.report_id = r.id
-              and appt.status in ('Scheduled', 'Rescheduled')
-            order by (case when appt.status = 'Rescheduled' then 2 else 1 end) desc, appt.created_at desc
-            limit 1
-        )
+        'booking_user_id', case
+            when r.kind = 'found' then (
+                select appt.user_id
+                from public.appointment appt
+                where appt.report_id = r.id
+                  and appt.status in ('Scheduled', 'Rescheduled')
+                order by (case when appt.status = 'Rescheduled' then 2 else 1 end) desc, appt.created_at desc
+                limit 1
+            )
+            else null
+        end
     )
     from public.item_reports r
     join public.registered_accounts a on a.id = r.owner_id
