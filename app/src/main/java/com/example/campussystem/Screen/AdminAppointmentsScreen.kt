@@ -1,15 +1,20 @@
 package com.example.campussystem.Screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,6 +37,7 @@ private val AdminApptsBlue = Color(0xFF2878BB)
 private val AdminApptsBackground = Color(0xFFE8EEFA)
 private val AdminApptsError = Color(0xFFB42318)
 private val AdminApptsSuccess = Color(0xFF167347)
+private val AdminApptsMuted = Color(0xFF687386)
 
 enum class AdminAppointmentGroup(
     val priority: Int,
@@ -65,24 +71,25 @@ fun categorizeAndSortAdminAppointments(
         val status = appt.status.trim()
 
         val group = when {
-            status.equals("Cancelled", ignoreCase = true) -> AdminAppointmentGroup.CANCELLED
-            status.equals("Completed", ignoreCase = true) || status.equals("Collected", ignoreCase = true) -> AdminAppointmentGroup.COMPLETED
-            status.equals("Expired", ignoreCase = true) -> AdminAppointmentGroup.EXPIRED
-            dateObj.isBefore(today) -> AdminAppointmentGroup.EXPIRED
-            dateObj == today -> {
-                if (status.equals("Scheduled", ignoreCase = true) || status.equals("Rescheduled", ignoreCase = true)) {
-                    AdminAppointmentGroup.TODAY
-                } else {
-                    AdminAppointmentGroup.EXPIRED
-                }
-            }
-            dateObj.isAfter(today) -> {
-                if (status.equals("Scheduled", ignoreCase = true) || status.equals("Rescheduled", ignoreCase = true)) {
+            status.equals("Cancelled", ignoreCase = true) ->
+                AdminAppointmentGroup.CANCELLED
+
+            status.equals("Completed", ignoreCase = true) ||
+                    status.equals("Collected", ignoreCase = true) ->
+                AdminAppointmentGroup.COMPLETED
+
+            status.equals("Expired", ignoreCase = true) ->
+                AdminAppointmentGroup.EXPIRED
+
+            status.equals("Scheduled", ignoreCase = true) ||
+                    status.equals("Rescheduled", ignoreCase = true) -> {
+                if (dateObj.isAfter(today)) {
                     AdminAppointmentGroup.UPCOMING
                 } else {
-                    AdminAppointmentGroup.EXPIRED
+                    AdminAppointmentGroup.TODAY
                 }
             }
+
             else -> AdminAppointmentGroup.EXPIRED
         }
         CategorizedAdminAppt(appt, group, dateObj, timeObj)
@@ -109,10 +116,57 @@ fun categorizeAndSortAdminAppointments(
 
 @Composable
 fun AdminAppointmentsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
-    var confirmingApptId by remember { mutableStateOf<String?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedYear by rememberSaveable { mutableStateOf("All Years") }
+    var selectedStatus by rememberSaveable { mutableStateOf("All Status") }
 
-    val groupedAppts = remember(state.appointments) {
-        categorizeAndSortAdminAppointments(state.appointments)
+    var yearDropdownExpanded by rememberSaveable { mutableStateOf(false) }
+    var statusDropdownExpanded by rememberSaveable { mutableStateOf(false) }
+
+    var confirmingApptId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val availableYears = remember(state.appointments) {
+        state.appointments.mapNotNull { appt ->
+            runCatching { LocalDate.parse(appt.scheduledDate).year.toString() }.getOrNull()
+                ?: appt.scheduledDate.split("-").firstOrNull()?.takeIf { it.length == 4 }
+        }.distinct().sortedDescending()
+    }
+
+    val filteredAppointments = remember(state.appointments, searchQuery, selectedYear, selectedStatus) {
+        val query = searchQuery.trim().lowercase()
+
+        state.appointments.filter { appt ->
+            // Search keyword match (Student Name, Email, or Item Name)
+            val matchesSearch = query.isBlank() ||
+                appt.userName.lowercase().contains(query) ||
+                appt.userEmail.lowercase().contains(query) ||
+                appt.itemName.lowercase().contains(query)
+
+            // Year filter match
+            val apptYear = runCatching {
+                LocalDate.parse(appt.scheduledDate).year.toString()
+            }.getOrElse { appt.scheduledDate.split("-").firstOrNull() ?: "" }
+
+            val matchesYear = selectedYear == "All Years" || apptYear == selectedYear
+
+            // Status filter match strictly based on database status
+            val rawStatus = appt.status.trim()
+            val matchesStatus = when (selectedStatus) {
+                "All Status" -> true
+                "Scheduled" -> rawStatus.equals("Scheduled", ignoreCase = true)
+                "Rescheduled" -> rawStatus.equals("Rescheduled", ignoreCase = true)
+                "Completed" -> rawStatus.equals("Completed", ignoreCase = true) || rawStatus.equals("Collected", ignoreCase = true)
+                "Cancelled" -> rawStatus.equals("Cancelled", ignoreCase = true)
+                "Expired" -> rawStatus.equals("Expired", ignoreCase = true)
+                else -> true
+            }
+
+            matchesSearch && matchesYear && matchesStatus
+        }
+    }
+
+    val groupedAppts = remember(filteredAppointments) {
+        categorizeAndSortAdminAppointments(filteredAppointments)
     }
 
     Box(
@@ -126,7 +180,7 @@ fun AdminAppointmentsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
                 "Appointments",
@@ -139,6 +193,130 @@ fun AdminAppointmentsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
                     .wrapContentHeight(Alignment.CenterVertically)
             )
 
+            // Search Bar
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text(
+                        "Search by item, user or status...",
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(Icons.Filled.Search, contentDescription = "Search appointments", tint = AdminApptsMuted)
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Filled.Clear, contentDescription = "Clear search", tint = AdminApptsMuted)
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White
+                )
+            )
+
+            // Filters: Year and Status
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Year Filter
+                Box(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = selectedYear,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Year") },
+                        trailingIcon = {
+                            Icon(Icons.Filled.ArrowDropDown, contentDescription = "Filter by Year")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { yearDropdownExpanded = true },
+                        enabled = false,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            disabledTextColor = AdminApptsText,
+                            disabledBorderColor = Color(0xFFD3DDEB),
+                            disabledContainerColor = Color.White,
+                            disabledLabelColor = AdminApptsMuted
+                        )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { yearDropdownExpanded = true }
+                    )
+                    DropdownMenu(
+                        expanded = yearDropdownExpanded,
+                        onDismissRequest = { yearDropdownExpanded = false }
+                    ) {
+                        (listOf("All Years") + availableYears).forEach { year ->
+                            DropdownMenuItem(
+                                text = { Text(year, fontWeight = if (year == selectedYear) FontWeight.Bold else FontWeight.Normal) },
+                                onClick = {
+                                    selectedYear = year
+                                    yearDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Status Filter
+                Box(modifier = Modifier.weight(1f)) {
+                    OutlinedTextField(
+                        value = selectedStatus,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Status") },
+                        trailingIcon = {
+                            Icon(Icons.Filled.ArrowDropDown, contentDescription = "Filter by Status")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { statusDropdownExpanded = true },
+                        enabled = false,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            disabledTextColor = AdminApptsText,
+                            disabledBorderColor = Color(0xFFD3DDEB),
+                            disabledContainerColor = Color.White,
+                            disabledLabelColor = AdminApptsMuted
+                        )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { statusDropdownExpanded = true }
+                    )
+                    DropdownMenu(
+                        expanded = statusDropdownExpanded,
+                        onDismissRequest = { statusDropdownExpanded = false }
+                    ) {
+                        val statusOptions = listOf("All Status", "Scheduled", "Rescheduled", "Completed", "Cancelled", "Expired")
+                        statusOptions.forEach { status ->
+                            DropdownMenuItem(
+                                text = { Text(status, fontWeight = if (status == selectedStatus) FontWeight.Bold else FontWeight.Normal) },
+                                onClick = {
+                                    selectedStatus = status
+                                    statusDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
             state.error?.let {
                 Text(it, color = AdminApptsError, fontSize = 13.sp)
             }
@@ -147,7 +325,7 @@ fun AdminAppointmentsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(250.dp),
+                        .height(220.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -160,7 +338,14 @@ fun AdminAppointmentsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
                             tint = Color.Gray,
                             modifier = Modifier.size(48.dp)
                         )
-                        Text("No appointments in the system", color = Color.Gray, fontSize = 16.sp)
+                        Text(
+                            if (searchQuery.isNotBlank() || selectedYear != "All Years" || selectedStatus != "All Status")
+                                "No appointments match your search or filter criteria"
+                            else
+                                "No appointments in the system",
+                            color = Color.Gray,
+                            fontSize = 15.sp
+                        )
                     }
                 }
             } else {
@@ -193,16 +378,18 @@ fun AdminAppointmentsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
                         apptList.forEach { appt ->
                             val canConfirm = (group == AdminAppointmentGroup.TODAY || group == AdminAppointmentGroup.UPCOMING) &&
                                 (appt.status.equals("Scheduled", ignoreCase = true) || appt.status.equals("Rescheduled", ignoreCase = true))
-                            AdminAppointmentCard(
-                                appt = appt,
-                                group = group,
-                                canConfirm = canConfirm,
-                                isConfirming = confirmingApptId == appt.id,
-                                onConfirm = {
-                                    confirmingApptId = appt.id
-                                    vm.confirmAppointment(appt.id)
-                                }
-                            )
+                            key(appt.id) {
+                                AdminAppointmentCard(
+                                    appt = appt,
+                                    group = group,
+                                    canConfirm = canConfirm,
+                                    isConfirming = confirmingApptId == appt.id,
+                                    onConfirm = {
+                                        confirmingApptId = appt.id
+                                        vm.confirmAppointment(appt.id)
+                                    }
+                                )
+                            }
                         }
                     }
                 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -33,7 +34,7 @@ fun AdminCollectionScreen(
     collectionVm: CollectionRecordViewModel,
     initialTab: Int = 0
 ) {
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) } // 0 = New Record, 1 = History
+    var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) } // 0 = New Record, 1 = History
 
     LaunchedEffect(Unit) {
         collectionVm.loadCollectionRecords()

@@ -1,9 +1,12 @@
 package com.example.campussystem.Screen
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -14,9 +17,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,9 +81,25 @@ fun AdminCollectionHistoryScreen(
     collectionState: CollectionRecordUiState,
     collectionVm: CollectionRecordViewModel
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    var editingRecord by remember { mutableStateOf<CollectionRecord?>(null) }
-    var deletingRecord by remember { mutableStateOf<CollectionRecord?>(null) }
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var editingRecordId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingRecordId by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedRecordId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val editingRecord = remember(editingRecordId, collectionState.records) {
+        if (editingRecordId != null) {
+            collectionState.records.find { it.id == editingRecordId }
+        } else null
+    }
+
+    val deletingRecord = remember(deletingRecordId, collectionState.records) {
+        if (deletingRecordId != null) {
+            collectionState.records.find { it.id == deletingRecordId }
+        } else null
+    }
 
     val filteredRecords = remember(collectionState.records, searchQuery) {
         if (searchQuery.isBlank()) collectionState.records else {
@@ -92,11 +113,24 @@ fun AdminCollectionHistoryScreen(
         }
     }
 
+    LaunchedEffect(filteredRecords) {
+        if (expandedRecordId != null && filteredRecords.none { it.id == expandedRecordId }) {
+            expandedRecordId = null
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Search by item name or collector name/email...") },
+            placeholder = {
+                Text(
+                    "Search by item, collector or date...",
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
             leadingIcon = {
                 Icon(Icons.Filled.Search, contentDescription = "Search history", tint = CollectionMuted)
             },
@@ -126,32 +160,46 @@ fun AdminCollectionHistoryScreen(
             }
         } else {
             filteredRecords.forEach { record ->
-                CollectionRecordCard(
-                    record = record,
-                    onEdit = { editingRecord = record },
-                    onDelete = { deletingRecord = record }
-                )
+                key(record.id) {
+                    CollectionRecordCard(
+                        record = record,
+                        isExpanded = expandedRecordId == record.id,
+                        onToggleExpand = {
+                            expandedRecordId = if (expandedRecordId == record.id) null else record.id
+                        },
+                        onEdit = { editingRecordId = record.id },
+                        onDelete = { deletingRecordId = record.id }
+                    )
+                }
             }
         }
     }
 
     // EDIT COLLECTION RECORD DIALOG
     editingRecord?.let { record ->
-        var editName by remember { mutableStateOf(record.collectorName) }
-        var editEmail by remember { mutableStateOf(record.collectorEmail) }
-        var editPhone by remember { mutableStateOf(record.collectorPhone) }
-        var editNotes by remember { mutableStateOf(record.notes) }
+        var editName by rememberSaveable(editingRecordId) { mutableStateOf(record.collectorName) }
+        var editEmail by rememberSaveable(editingRecordId) { mutableStateOf(record.collectorEmail) }
+        var editPhone by rememberSaveable(editingRecordId) { mutableStateOf(record.collectorPhone) }
+        var editNotes by rememberSaveable(editingRecordId) { mutableStateOf(record.notes) }
 
-        var editNameError by remember { mutableStateOf<String?>(null) }
-        var editEmailError by remember { mutableStateOf<String?>(null) }
-        var editPhoneError by remember { mutableStateOf<String?>(null) }
-        var editNotesError by remember { mutableStateOf<String?>(null) }
+        var editNameError by rememberSaveable(editingRecordId) { mutableStateOf<String?>(null) }
+        var editEmailError by rememberSaveable(editingRecordId) { mutableStateOf<String?>(null) }
+        var editPhoneError by rememberSaveable(editingRecordId) { mutableStateOf<String?>(null) }
+        var editNotesError by rememberSaveable(editingRecordId) { mutableStateOf<String?>(null) }
 
         AlertDialog(
-            onDismissRequest = { editingRecord = null },
+            onDismissRequest = { editingRecordId = null },
             title = { Text("Edit Collection Record", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isLandscape) Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())
+                            else Modifier.verticalScroll(rememberScrollState())
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text("Item: ${record.itemName}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CollectionBlue)
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -220,7 +268,7 @@ fun AdminCollectionHistoryScreen(
                                 collectorPhone = editPhone.trim(),
                                 notes = editNotes.trim(),
                                 onSuccess = {
-                                    editingRecord = null
+                                    editingRecordId = null
                                 }
                             )
                         }
@@ -231,7 +279,7 @@ fun AdminCollectionHistoryScreen(
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { editingRecord = null }) {
+                OutlinedButton(onClick = { editingRecordId = null }) {
                     Text("Cancel")
                 }
             }
@@ -241,19 +289,28 @@ fun AdminCollectionHistoryScreen(
     // DELETE COLLECTION RECORD DIALOG
     deletingRecord?.let { record ->
         AlertDialog(
-            onDismissRequest = { deletingRecord = null },
+            onDismissRequest = { deletingRecordId = null },
             title = { Text("Delete Collection Record?") },
             text = {
-                Text(
-                    "Are you sure you want to delete the collection record for \"${record.itemName}\"?\n\nThis will revert the found item status back to Available.",
-                    fontSize = 14.sp
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isLandscape) Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState())
+                            else Modifier
+                        )
+                ) {
+                    Text(
+                        "Are you sure you want to delete the collection record for \"${record.itemName}\"?\n\nThis will revert the found item status back to Available.",
+                        fontSize = 14.sp
+                    )
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         val targetId = record.id
-                        deletingRecord = null
+                        deletingRecordId = null
                         collectionVm.deleteCollectionRecord(targetId) {
                             collectionVm.loadCollectionRecords()
                             reportVm.refresh()
@@ -265,7 +322,7 @@ fun AdminCollectionHistoryScreen(
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { deletingRecord = null }) {
+                OutlinedButton(onClick = { deletingRecordId = null }) {
                     Text("Cancel")
                 }
             }
@@ -276,15 +333,18 @@ fun AdminCollectionHistoryScreen(
 @Composable
 private fun CollectionRecordCard(
     record: CollectionRecord,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { expanded = !expanded },
+            .clickable { onToggleExpand() },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
@@ -341,76 +401,149 @@ private fun CollectionRecordCard(
                     }
 
                     IconButton(
-                        onClick = { expanded = !expanded },
+                        onClick = onToggleExpand,
                         modifier = Modifier.size(28.dp)
                     ) {
                         Icon(
-                            if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                            contentDescription = if (expanded) "Collapse details" else "Expand details",
+                            if (isExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                            contentDescription = if (isExpanded) "Collapse details" else "Expand details",
                             tint = CollectionBlue
                         )
                     }
                 }
             }
 
-            if (expanded) {
+            if (isExpanded) {
                 HorizontalDivider(color = Color(0xFFF1F5F9), modifier = Modifier.padding(vertical = 4.dp))
 
-                Text("Collected by: ${record.collectorName}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CollectionBlue)
-                Text("Email: ${record.collectorEmail}", fontSize = 13.sp, color = CollectionText)
-
-                if (record.collectorPhone.isNotBlank()) {
-                    Text("Phone/ID: ${record.collectorPhone}", fontSize = 13.sp, color = CollectionText)
-                }
-
-                Text("Collected on: ${record.collectedAt}", fontSize = 12.sp, color = Color.Gray)
-
-                if (record.adminName.isNotBlank()) {
-                    Text("Handed over by Admin: ${record.adminName}", fontSize = 12.sp, color = CollectionMuted)
-                }
-
-                if (record.notes.isNotBlank()) {
-                    Surface(
-                        color = Color(0xFFF8FAFC),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+                if (isLandscape) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(
-                            "Remarks: ${record.notes}",
-                            fontSize = 12.sp,
-                            color = CollectionText,
-                            modifier = Modifier.padding(8.dp)
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("Collected by: ${record.collectorName}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CollectionBlue)
+                            Text("Email: ${record.collectorEmail}", fontSize = 13.sp, color = CollectionText)
+
+                            if (record.collectorPhone.isNotBlank()) {
+                                Text("Phone/ID: ${record.collectorPhone}", fontSize = 13.sp, color = CollectionText)
+                            }
+
+                            Text("Collected on: ${record.collectedAt}", fontSize = 12.sp, color = Color.Gray)
+
+                            if (record.adminName.isNotBlank()) {
+                                Text("Handed over by Admin: ${record.adminName}", fontSize = 12.sp, color = CollectionMuted)
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (record.notes.isNotBlank()) {
+                                Surface(
+                                    color = Color(0xFFF8FAFC),
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        "Remarks: ${record.notes}",
+                                        fontSize = 12.sp,
+                                        color = CollectionText,
+                                        modifier = Modifier.padding(8.dp)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onEdit,
+                                    modifier = Modifier.weight(1f).height(38.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, CollectionBlue)
+                                ) {
+                                    Icon(Icons.Filled.Edit, contentDescription = null, tint = CollectionBlue, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Edit", color = CollectionBlue, fontSize = 13.sp)
+                                }
+
+                                OutlinedButton(
+                                    onClick = onDelete,
+                                    modifier = Modifier.weight(1f).height(38.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, CollectionError)
+                                ) {
+                                    Icon(Icons.Filled.Delete, contentDescription = null, tint = CollectionError, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Delete", color = CollectionError, fontSize = 13.sp)
+                                }
+                            }
+                        }
                     }
-                }
+                } else {
+                    Text("Collected by: ${record.collectorName}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CollectionBlue)
+                    Text("Email: ${record.collectorEmail}", fontSize = 13.sp, color = CollectionText)
 
-                Spacer(Modifier.height(4.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onEdit,
-                        modifier = Modifier.weight(1f).height(38.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, CollectionBlue)
-                    ) {
-                        Icon(Icons.Filled.Edit, contentDescription = null, tint = CollectionBlue, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Edit", color = CollectionBlue, fontSize = 13.sp)
+                    if (record.collectorPhone.isNotBlank()) {
+                        Text("Phone/ID: ${record.collectorPhone}", fontSize = 13.sp, color = CollectionText)
                     }
 
-                    OutlinedButton(
-                        onClick = onDelete,
-                        modifier = Modifier.weight(1f).height(38.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, CollectionError)
+                    Text("Collected on: ${record.collectedAt}", fontSize = 12.sp, color = Color.Gray)
+
+                    if (record.adminName.isNotBlank()) {
+                        Text("Handed over by Admin: ${record.adminName}", fontSize = 12.sp, color = CollectionMuted)
+                    }
+
+                    if (record.notes.isNotBlank()) {
+                        Surface(
+                            color = Color(0xFFF8FAFC),
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+                        ) {
+                            Text(
+                                "Remarks: ${record.notes}",
+                                fontSize = 12.sp,
+                                color = CollectionText,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Filled.Delete, contentDescription = null, tint = CollectionError, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Delete", color = CollectionError, fontSize = 13.sp)
+                        OutlinedButton(
+                            onClick = onEdit,
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, CollectionBlue)
+                        ) {
+                            Icon(Icons.Filled.Edit, contentDescription = null, tint = CollectionBlue, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Edit", color = CollectionBlue, fontSize = 13.sp)
+                        }
+
+                        OutlinedButton(
+                            onClick = onDelete,
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, CollectionError)
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = null, tint = CollectionError, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Delete", color = CollectionError, fontSize = 13.sp)
+                        }
                     }
                 }
             }

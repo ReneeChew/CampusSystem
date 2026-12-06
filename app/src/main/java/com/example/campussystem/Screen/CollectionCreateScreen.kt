@@ -1,5 +1,6 @@
 package com.example.campussystem.Screen
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,13 +10,14 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.campussystem.Data.ItemReport
 import com.example.campussystem.ViewModel.CollectionRecordUiState
 import com.example.campussystem.ViewModel.CollectionRecordViewModel
 import com.example.campussystem.ViewModel.ItemReportUiState
@@ -95,21 +97,30 @@ fun AdminNewCollectionScreen(
     collectionVm: CollectionRecordViewModel,
     onSuccess: () -> Unit
 ) {
-    var selectedFoundItem by remember { mutableStateOf<ItemReport?>(null) }
-    var itemDropdownExpanded by remember { mutableStateOf(false) }
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    var collectorName by remember { mutableStateOf("") }
-    var collectorEmail by remember { mutableStateOf("") }
-    var collectorPhone by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var idVerified by remember { mutableStateOf(false) }
+    var selectedFoundItemId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedFoundItem = remember(selectedFoundItemId, reportState.reports) {
+        if (selectedFoundItemId != null) {
+            reportState.reports.find { it.id == selectedFoundItemId }
+        } else null
+    }
 
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var emailError by remember { mutableStateOf<String?>(null) }
-    var phoneError by remember { mutableStateOf<String?>(null) }
-    var notesError by remember { mutableStateOf<String?>(null) }
-    var itemError by remember { mutableStateOf<String?>(null) }
-    var verifyError by remember { mutableStateOf<String?>(null) }
+    var itemDropdownExpanded by rememberSaveable { mutableStateOf(false) }
+
+    var collectorName by rememberSaveable { mutableStateOf("") }
+    var collectorEmail by rememberSaveable { mutableStateOf("") }
+    var collectorPhone by rememberSaveable { mutableStateOf("") }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var idVerified by rememberSaveable { mutableStateOf(false) }
+
+    var nameError by rememberSaveable { mutableStateOf<String?>(null) }
+    var emailError by rememberSaveable { mutableStateOf<String?>(null) }
+    var phoneError by rememberSaveable { mutableStateOf<String?>(null) }
+    var notesError by rememberSaveable { mutableStateOf<String?>(null) }
+    var itemError by rememberSaveable { mutableStateOf<String?>(null) }
+    var verifyError by rememberSaveable { mutableStateOf<String?>(null) }
 
     val availableFoundItems = remember(reportState.reports) {
         reportState.reports.filter {
@@ -120,46 +131,46 @@ fun AdminNewCollectionScreen(
         }
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    val onSubmit = {
+        itemError = if (selectedFoundItem == null) "Please select a found item to collect." else null
+        nameError = validateCollectorName(collectorName)
+        emailError = validateCollectorEmail(collectorEmail)
+        phoneError = validateCollectorPhone(collectorPhone)
+        notesError = validateRemarks(notes)
+        verifyError = if (!idVerified) "Please check the identity verification confirmation." else null
+
+        if (itemError == null && nameError == null && emailError == null &&
+            phoneError == null && notesError == null && verifyError == null
         ) {
-            Text(
-                "Record Item Handover",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = CollectionText
-            )
-
-            Surface(
-                color = Color(0xFFEAF1FF),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Info,
-                        contentDescription = null,
-                        tint = CollectionBlue,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        "Select an item from the Found Items list to complete handover to its owner.",
-                        fontSize = 12.sp,
-                        color = CollectionBlue
-                    )
+            collectionVm.createCollectionRecord(
+                reportId = selectedFoundItem!!.id,
+                collectorName = collectorName.trim(),
+                collectorEmail = collectorEmail.trim(),
+                collectorPhone = collectorPhone.trim(),
+                notes = notes.trim(),
+                onSuccess = {
+                    selectedFoundItemId = null
+                    collectorName = ""
+                    collectorEmail = ""
+                    collectorPhone = ""
+                    notes = ""
+                    idVerified = false
+                    nameError = null
+                    emailError = null
+                    phoneError = null
+                    notesError = null
+                    itemError = null
+                    verifyError = null
+                    reportVm.refresh()
+                    onSuccess()
                 }
-            }
+            )
+        }
+    }
 
+    @Composable
+    fun ItemSelectionSection() {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("1. Select Found Item", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CollectionText)
 
             if (availableFoundItems.isEmpty()) {
@@ -218,7 +229,7 @@ fun AdminNewCollectionScreen(
                                     }
                                 },
                                 onClick = {
-                                    selectedFoundItem = item
+                                    selectedFoundItemId = item.id
                                     itemError = null
                                     itemDropdownExpanded = false
                                 }
@@ -248,9 +259,12 @@ fun AdminNewCollectionScreen(
                     }
                 }
             }
+        }
+    }
 
-            HorizontalDivider(color = Color(0xFFE2E8F0))
-
+    @Composable
+    fun CollectorInfoSection() {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("2. Collector Information", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CollectionText)
 
             OutlinedTextField(
@@ -337,7 +351,8 @@ fun AdminNewCollectionScreen(
                 Text(
                     "I confirm that collector identity (IC / Student ID) has been verified.",
                     fontSize = 13.sp,
-                    color = CollectionText
+                    color = CollectionText,
+                    modifier = Modifier.weight(1f)
                 )
             }
             verifyError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
@@ -345,36 +360,7 @@ fun AdminNewCollectionScreen(
             Spacer(Modifier.height(6.dp))
 
             Button(
-                onClick = {
-                    itemError = if (selectedFoundItem == null) "Please select a found item to collect." else null
-                    nameError = validateCollectorName(collectorName)
-                    emailError = validateCollectorEmail(collectorEmail)
-                    phoneError = validateCollectorPhone(collectorPhone)
-                    notesError = validateRemarks(notes)
-                    verifyError = if (!idVerified) "Please check the identity verification confirmation." else null
-
-                    if (itemError == null && nameError == null && emailError == null &&
-                        phoneError == null && notesError == null && verifyError == null
-                    ) {
-                        collectionVm.createCollectionRecord(
-                            reportId = selectedFoundItem!!.id,
-                            collectorName = collectorName.trim(),
-                            collectorEmail = collectorEmail.trim(),
-                            collectorPhone = collectorPhone.trim(),
-                            notes = notes.trim(),
-                            onSuccess = {
-                                selectedFoundItem = null
-                                collectorName = ""
-                                collectorEmail = ""
-                                collectorPhone = ""
-                                notes = ""
-                                idVerified = false
-                                reportVm.refresh()
-                                onSuccess()
-                            }
-                        )
-                    }
-                },
+                onClick = onSubmit,
                 enabled = availableFoundItems.isNotEmpty() && !collectionState.busy,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -387,6 +373,67 @@ fun AdminNewCollectionScreen(
                 } else {
                     Text("Complete & Save Collection Record", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                "Record Item Handover",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = CollectionText
+            )
+
+            Surface(
+                color = Color(0xFFEAF1FF),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = CollectionBlue,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        "Select an item from the Found Items list to complete handover to its owner.",
+                        fontSize = 12.sp,
+                        color = CollectionBlue,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            if (isLandscape) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        ItemSelectionSection()
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        CollectorInfoSection()
+                    }
+                }
+            } else {
+                ItemSelectionSection()
+                HorizontalDivider(color = Color(0xFFE2E8F0))
+                CollectorInfoSection()
             }
         }
     }
