@@ -35,11 +35,13 @@ object FeedbackRepository {
     private const val PREFS_NAME = "campus_feedback_prefs"
     private const val KEY_FEEDBACKS = "feedbacks_json"
     private const val KEY_NOTIFICATIONS = "notifications_json"
+    private const val KEY_REPLY_DRAFTS = "reply_drafts_json"
 
     private var context: Context? = null
     private val accounts = RegisteredAccountRepository
     private val feedbacks = mutableListOf<FeedbackItem>()
     private val notifications = mutableListOf<FeedbackNotification>()
+    private val replyDrafts = mutableMapOf<String, String>()
     private var initialized = false
 
     fun initialize(appContext: Context) {
@@ -53,6 +55,7 @@ object FeedbackRepository {
         val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val feedbackJson = prefs.getString(KEY_FEEDBACKS, null)
         val noticeJson = prefs.getString(KEY_NOTIFICATIONS, null)
+        val draftJson = prefs.getString(KEY_REPLY_DRAFTS, null)
 
         feedbacks.clear()
         if (!feedbackJson.isNullOrBlank()) {
@@ -73,6 +76,14 @@ object FeedbackRepository {
                     val obj = array.getJSONObject(i)
                     notifications.add(parseNotificationItem(obj))
                 }
+            }
+        }
+
+        replyDrafts.clear()
+        if (!draftJson.isNullOrBlank()) {
+            runCatching {
+                val obj = JSONObject(draftJson)
+                obj.keys().forEach { id -> replyDrafts[id] = obj.optString(id) }
             }
         }
         initialized = true
@@ -110,10 +121,28 @@ object FeedbackRepository {
             noticeArray.put(obj)
         }
 
+        val draftsObject = JSONObject()
+        replyDrafts.forEach { (id, draft) -> draftsObject.put(id, draft) }
+
         prefs.edit()
             .putString(KEY_FEEDBACKS, feedbackArray.toString())
             .putString(KEY_NOTIFICATIONS, noticeArray.toString())
+            .putString(KEY_REPLY_DRAFTS, draftsObject.toString())
             .apply()
+    }
+
+    fun getReplyDraft(feedbackId: String): String {
+        loadFromPrefs()
+        return synchronized(replyDrafts) { replyDrafts[feedbackId].orEmpty() }
+    }
+
+    fun saveReplyDraft(feedbackId: String, draft: String) {
+        loadFromPrefs()
+        synchronized(replyDrafts) {
+            if (draft.isBlank()) replyDrafts.remove(feedbackId)
+            else replyDrafts[feedbackId] = draft
+            saveToPrefs()
+        }
     }
 
     suspend fun syncFromSupabase() = withContext(Dispatchers.IO) {

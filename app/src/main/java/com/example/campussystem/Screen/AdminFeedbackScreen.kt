@@ -91,10 +91,15 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
                     AdminFeedbackCard(
                         item = item,
                         onReplySubmitted = { replyText ->
-                            scope.launch {
-                                FeedbackRepository.replyToFeedbackAsync(item.id, replyText)
+                            val updated = FeedbackRepository.replyToFeedbackAsync(item.id, replyText)
+                            if (updated != null) {
+                                FeedbackRepository.saveReplyDraft(item.id, "")
                                 feedbacks = FeedbackRepository.getAllFeedbacks()
-                                successMessage = "Reply sent to ${item.userName}!"
+                                successMessage = "Reply saved for ${item.userName}."
+                                true
+                            } else {
+                                successMessage = null
+                                false
                             }
                         },
                         onDelete = {
@@ -145,14 +150,16 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
 @Composable
 private fun AdminFeedbackCard(
     item: FeedbackItem,
-    onReplySubmitted: (String) -> Unit,
+    onReplySubmitted: suspend (String) -> Boolean,
     onDelete: () -> Unit
 ) {
     var replyInput by remember(item.id, item.adminReply) {
-        mutableStateOf(item.adminReply.orEmpty())
+        mutableStateOf(FeedbackRepository.getReplyDraft(item.id).ifBlank { item.adminReply.orEmpty() })
     }
     var replyError by remember { mutableStateOf<String?>(null) }
     var showReplyBox by remember(item.id) { mutableStateOf(false) }
+    var isSubmitting by remember(item.id) { mutableStateOf(false) }
+    val replyScope = rememberCoroutineScope()
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -222,6 +229,7 @@ private fun AdminFeedbackCard(
                     value = replyInput,
                     onValueChange = {
                         replyInput = it
+                        FeedbackRepository.saveReplyDraft(item.id, it)
                         replyError = null
                     },
                     placeholder = { Text("Write a reply to this user...") },
@@ -255,17 +263,27 @@ private fun AdminFeedbackCard(
                                 replyError = "Please enter a valid reply with actual words."
                             } else {
                                 replyError = null
-                                onReplySubmitted(trimmed)
-                                showReplyBox = false
+                                replyScope.launch {
+                                    isSubmitting = true
+                                    val saved = runCatching { onReplySubmitted(trimmed) }.getOrDefault(false)
+                                    isSubmitting = false
+                                    if (saved) {
+                                        showReplyBox = false
+                                    } else {
+                                        replyError = "Could not save reply. Please try again."
+                                    }
+                                }
                             }
                         },
                         modifier = Modifier
                             .weight(1f)
                             .height(42.dp),
                         shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AdminFeedbackBlue)
+                        colors = ButtonDefaults.buttonColors(containerColor = AdminFeedbackBlue),
+                        enabled = !isSubmitting
                     ) {
                         Text(
+                            if (isSubmitting) "Saving..." else
                             if (item.adminReply.isNullOrBlank()) "Send Reply" else "Update Reply",
                             fontSize = 14.sp
                         )
@@ -274,6 +292,7 @@ private fun AdminFeedbackCard(
                     OutlinedButton(
                         onClick = {
                             replyInput = item.adminReply.orEmpty()
+                            FeedbackRepository.saveReplyDraft(item.id, "")
                             replyError = null
                             showReplyBox = false
                         },

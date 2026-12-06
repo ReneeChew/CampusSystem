@@ -34,13 +34,11 @@ on public.registered_sessions(account_id);
 insert into public.registered_accounts
     (id, full_name, email, password_hash, is_demo, is_admin, created_at)
 select u.id,
-       coalesce(nullif(trim(p.full_name), ''),
-                case when lower(u.email) = 'admin@admin.tarc.edu.my'
-                     then 'Demo Admin' else 'Demo User' end),
+       case when lower(u.email) = 'admin@admin.tarc.edu.my'
+            then 'Demo Admin' else 'Demo User' end,
        lower(u.email), u.encrypted_password, true,
        lower(u.email) = 'admin@admin.tarc.edu.my', u.created_at
 from auth.users u
-left join public.profiles p on p.id = u.id
 where lower(u.email) in ('admin@admin.tarc.edu.my', 'user@student.tarc.edu.my')
   and u.encrypted_password like '$2%'
 on conflict (email) do nothing;

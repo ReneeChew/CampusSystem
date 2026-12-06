@@ -328,7 +328,11 @@ fun AdminNewCollectionScreen(
                     onCheckedChange = {
                         idVerified = it
                         verifyError = null
-                    }
+                    },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = CollectionBlue,
+                        checkmarkColor = Color.White
+                    )
                 )
                 Text(
                     "I confirm that collector identity (IC / Student ID) has been verified.",

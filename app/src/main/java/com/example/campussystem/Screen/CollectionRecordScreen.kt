@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,6 +77,12 @@ fun AdminCollectionScreen(
                     selectedTabIndex = selectedTab,
                     containerColor = Color.White,
                     contentColor = CollectionBlue,
+                    indicator = { tabPositions ->
+                        TabRowDefaults.Indicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            color = CollectionBlue
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Tab(
