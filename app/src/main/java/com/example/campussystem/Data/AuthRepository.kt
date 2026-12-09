@@ -17,6 +17,10 @@ object AuthRepository {
         RegisteredAccountRepository.signIn(email, password)
     }
 
+    suspend fun demoLogin(isAdmin: Boolean) {
+        RegisteredAccountRepository.demoLogin(isAdmin)
+    }
+
     suspend fun getProfile(userId: String): Profile = RegisteredAccountRepository.getProfile()
 
     suspend fun updateProfile(userId: String, name: String, newEmail: String): Boolean {

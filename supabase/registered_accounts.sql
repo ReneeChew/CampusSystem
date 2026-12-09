@@ -255,11 +255,35 @@ begin
 end;
 $$;
 
+-- Directly authenticates the demo account in one click and returns session token, id, and email
+create or replace function public.demo_login_registered_account(
+    p_is_admin boolean
+) returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare account public.registered_accounts%rowtype;
+declare new_token text;
+begin
+    select * into account from public.registered_accounts
+    where is_demo = true and is_admin = p_is_admin
+    limit 1;
+    if not found then
+        return jsonb_build_object('error', 'Demo account not found');
+    end if;
+
+    new_token := encode(extensions.gen_random_bytes(32), 'hex');
+    insert into public.registered_sessions(token_hash, account_id, expires_at)
+    values (extensions.digest(new_token, 'sha256'), account.id,
+            now() + interval '30 days');
+    return jsonb_build_object('token', new_token, 'id', account.id, 'email', account.email, 'is_admin', account.is_admin);
+end;
+$$;
+
 revoke all on function public.registered_account_id(text) from public, anon, authenticated;
 revoke all on function public.register_account(text,text,text) from public, anon, authenticated;
 revoke all on function public.login_registered_account(text,text) from public, anon, authenticated;
 revoke all on function public.get_registered_profile(text) from public, anon, authenticated;
 revoke all on function public.get_demo_login_email(boolean) from public, anon, authenticated;
+revoke all on function public.demo_login_registered_account(boolean) from public, anon, authenticated;
 revoke all on function public.update_registered_profile(text,text,text) from public, anon, authenticated;
 revoke all on function public.change_registered_password(text,text,text) from public, anon, authenticated;
 revoke all on function public.upload_registered_avatar(text,text) from public, anon, authenticated;
@@ -271,6 +295,7 @@ grant execute on function public.register_account(text,text,text) to anon;
 grant execute on function public.login_registered_account(text,text) to anon;
 grant execute on function public.get_registered_profile(text) to anon;
 grant execute on function public.get_demo_login_email(boolean) to anon;
+grant execute on function public.demo_login_registered_account(boolean) to anon;
 grant execute on function public.update_registered_profile(text,text,text) to anon;
 grant execute on function public.change_registered_password(text,text,text) to anon;
 grant execute on function public.upload_registered_avatar(text,text) to anon;

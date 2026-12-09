@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,8 +30,15 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     var feedbacks by remember { mutableStateOf(FeedbackRepository.getAllFeedbacks()) }
-    var successMessage by remember { mutableStateOf<String?>(null) }
-    var deletingCandidate by remember { mutableStateOf<FeedbackItem?>(null) }
+    var successMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingCandidateId by rememberSaveable { mutableStateOf<String?>(null) }
+    val scrollState = rememberScrollState()
+
+    val deletingRecord = remember(deletingCandidateId, feedbacks) {
+        if (deletingCandidateId != null) {
+            feedbacks.find { it.id == deletingCandidateId }
+        } else null
+    }
 
     LaunchedEffect(Unit) {
         scope.launch {
@@ -49,7 +57,7 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             BackPageHeader("User Feedbacks", onBack)
@@ -103,7 +111,7 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
                             }
                         },
                         onDelete = {
-                            deletingCandidate = item
+                            deletingCandidateId = item.id
                         }
                     )
                 }
@@ -112,9 +120,9 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
         }
     }
 
-    deletingCandidate?.let { item ->
+    deletingRecord?.let { item ->
         AlertDialog(
-            onDismissRequest = { deletingCandidate = null },
+            onDismissRequest = { deletingCandidateId = null },
             title = { Text("Delete User Feedback?") },
             text = {
                 Text(
@@ -126,7 +134,7 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
                 Button(
                     onClick = {
                         val targetId = item.id
-                        deletingCandidate = null
+                        deletingCandidateId = null
                         scope.launch {
                             FeedbackRepository.deleteFeedbackAsync(targetId)
                             feedbacks = FeedbackRepository.getAllFeedbacks()
@@ -139,7 +147,7 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { deletingCandidate = null }) {
+                OutlinedButton(onClick = { deletingCandidateId = null }) {
                     Text("Cancel")
                 }
             }
@@ -153,12 +161,12 @@ private fun AdminFeedbackCard(
     onReplySubmitted: suspend (String) -> Boolean,
     onDelete: () -> Unit
 ) {
-    var replyInput by remember(item.id, item.adminReply) {
+    var replyInput by rememberSaveable(item.id) {
         mutableStateOf(FeedbackRepository.getReplyDraft(item.id).ifBlank { item.adminReply.orEmpty() })
     }
-    var replyError by remember { mutableStateOf<String?>(null) }
-    var showReplyBox by remember(item.id) { mutableStateOf(false) }
-    var isSubmitting by remember(item.id) { mutableStateOf(false) }
+    var replyError by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
+    var showReplyBox by rememberSaveable(item.id) { mutableStateOf(false) }
+    var isSubmitting by rememberSaveable(item.id) { mutableStateOf(false) }
     val replyScope = rememberCoroutineScope()
 
     Card(
