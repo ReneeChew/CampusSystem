@@ -513,7 +513,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize(),
                             transitionSpec = {
                                 val returning = targetState == null ||
-                                    (initialState == "matchDetail" && targetState == "notifications") ||
+                                    (initialState == "notificationsDetail" && targetState == "notifications") ||
                                     (initialState == "reportForm" && targetState == "reportDetail") ||
                                     (initialState == "adminReportForm" && targetState == "adminReportDetail")
                                 slideInHorizontally(

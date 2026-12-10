@@ -61,6 +61,21 @@ object RegisteredAccountRepository {
         adoptSession(result, email)
     }
 
+    suspend fun demoLogin(isAdmin: Boolean) {
+        val result = rpc("demo_login_registered_account", JSONObject().put("p_is_admin", isAdmin))
+        val account = JSONObject(result)
+        account.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }
+        token = account.getString("token")
+        id = account.getString("id")
+        email = account.getString("email").trim().lowercase()
+        isDemo = true
+        this.isAdmin = account.optBoolean("is_admin", isAdmin)
+        DemoPasswordStore.save(context, SESSION_KEY, JSONObject()
+            .put("token", token)
+            .put("id", id)
+            .put("email", email).toString())
+    }
+
     private fun adoptSession(result: String, accountEmail: String) {
         val account = JSONObject(result)
         account.optString("error").takeIf { it.isNotBlank() }?.let { error(it) }

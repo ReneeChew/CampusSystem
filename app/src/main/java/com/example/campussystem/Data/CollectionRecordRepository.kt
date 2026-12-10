@@ -150,3 +150,4 @@ object CollectionRecordRepository {
         collectedAt = row.optString("collected_at", "")
     )
 }
+

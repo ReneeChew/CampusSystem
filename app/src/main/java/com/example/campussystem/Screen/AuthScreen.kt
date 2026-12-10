@@ -168,13 +168,16 @@ fun AuthScreen(state: AuthUiState, vm: AuthViewModel) {
                 scope.launch {
                     val demoEmail = runCatching {
                         RegisteredAccountRepository.demoEmail(true)
-                    }.getOrNull() ?: DemoPasswordStore.get(context, "demo_admin_email")
-                        ?: "admin@admin.tarc.edu.my"
+                    }.getOrNull() ?: DemoPasswordStore.get(context, "demo_admin_email").orEmpty()
                     loginEmail = demoEmail
                     loginPassword = DemoPasswordStore.get(context, demoEmail)
                         ?: DemoPasswordStore.get(context, "demo_admin_password")
+<<<<<<< HEAD
                         ?: DemoPasswordStore.get(context, "admin@admin.tarc.edu.my")
                         ?: "admin1234"
+=======
+                        ?: ""
+>>>>>>> 8db651bb787e9f5f1ddf2fb0dfa611882193b029
                     loginPasswordVisible = false
                     emailError = null
                     passwordError = null
@@ -185,13 +188,11 @@ fun AuthScreen(state: AuthUiState, vm: AuthViewModel) {
                 scope.launch {
                     val demoEmail = runCatching {
                         RegisteredAccountRepository.demoEmail(false)
-                    }.getOrNull() ?: DemoPasswordStore.get(context, "demo_user_email")
-                        ?: "user@student.tarc.edu.my"
+                    }.getOrNull() ?: DemoPasswordStore.get(context, "demo_user_email").orEmpty()
                     loginEmail = demoEmail
                     loginPassword = DemoPasswordStore.get(context, demoEmail)
                         ?: DemoPasswordStore.get(context, "demo_user_password")
-                        ?: DemoPasswordStore.get(context, "user@student.tarc.edu.my")
-                        ?: "user123"
+                        ?: ""
                     loginPasswordVisible = false
                     emailError = null
                     passwordError = null

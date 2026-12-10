@@ -116,8 +116,12 @@ fun ProfileScreen(state: AuthUiState, vm: AuthViewModel) {
         val message = state.message ?: return@LaunchedEffect
 
         // Keep sign-in and registration messages on their own screens.
-        if (message == "Signed in." || message.startsWith("Account created") ||
+        if (message == "Signed in." ||
+            message == "Signed in as Demo Admin." ||
+            message == "Signed in as Demo User." ||
+            message.startsWith("Account created") ||
             message == "Registered successfully.") {
+            vm.clearMessage()
             return@LaunchedEffect
         }
 

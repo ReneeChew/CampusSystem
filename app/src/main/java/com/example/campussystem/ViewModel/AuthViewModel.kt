@@ -60,6 +60,11 @@ class AuthViewModel : ViewModel() {
         loadProfile("Signed in.")
     }
 
+    fun demoLogin(isAdmin: Boolean) = runTask {
+        AuthRepository.demoLogin(isAdmin)
+        loadProfile(if (isAdmin) "Signed in as Demo Admin." else "Signed in as Demo User.")
+    }
+
     fun register(name: String, email: String, password: String) = runTask(errorContext = "register") {
         AuthRepository.register(name, email, password)
 
