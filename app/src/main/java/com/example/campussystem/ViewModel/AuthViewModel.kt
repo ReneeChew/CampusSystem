@@ -99,7 +99,11 @@ class AuthViewModel : ViewModel() {
             ?: error("Please sign in again.")
 
         AuthRepository.uploadAvatar(userId, jpegBytes)
-        loadProfile("Profile photo saved.")
+        _state.value = _state.value.copy(
+            profile = _state.value.profile?.copy(avatarPath = "registered-avatar"),
+            avatarBytes = jpegBytes,
+            message = "Profile photo saved."
+        )
     }
 
     fun changePassword(

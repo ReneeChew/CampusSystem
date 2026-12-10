@@ -93,19 +93,10 @@ begin
     join public.item_reports f on l.kind = 'lost' and f.kind = 'found'
     where (l.id = p_report_id or f.id = p_report_id)
       and l.owner_id <> f.owner_id
-      and lower(trim(l.category)) = lower(trim(f.category))
-      and abs(l.happened_on - f.happened_on) <= 14
       and (
-          lower(trim(l.location)) = lower(trim(f.location))
-          or position(lower(trim(l.location)) in lower(trim(f.location))) > 0
-          or position(lower(trim(f.location)) in lower(trim(l.location))) > 0
-      )
-      and exists (
-          select 1
-          from regexp_split_to_table(lower(l.item_name || ' ' || l.description), '[^a-z0-9]+') word
-          where length(word) >= 4
-            and word not in ('lost', 'found', 'item', 'this', 'that', 'with')
-            and position(word in lower(f.item_name || ' ' || f.description)) > 0
+          lower(trim(l.item_name)) = lower(trim(f.item_name))
+          or lower(trim(l.category)) = lower(trim(f.category))
+          or lower(trim(l.location)) = lower(trim(f.location))
       )
     on conflict (lost_report_id, found_report_id) do nothing;
 end;

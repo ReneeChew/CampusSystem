@@ -85,7 +85,6 @@ fun ProfileScreen(state: AuthUiState, vm: AuthViewModel) {
     var pendingAction by rememberSaveable { mutableStateOf<String?>(null) }
     var previousEmailForSave by rememberSaveable { mutableStateOf<String?>(null) }
     var photoError by rememberSaveable { mutableStateOf<String?>(null) }
-    var photoStatus by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     var nameError by rememberSaveable { mutableStateOf<String?>(null) }
     var emailError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -134,7 +133,12 @@ fun ProfileScreen(state: AuthUiState, vm: AuthViewModel) {
 
         if (photoSaved) {
             photoError = null
-            photoStatus = message
+            pendingAction = null
+            vm.clearMessage()
+            scope.launch {
+                snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
+            }
+            return@LaunchedEffect
         } else if (messageIsSuccess) {
             messageDialog = message
             if (state.isDemoAccount && message != "Password changed successfully.") {
@@ -198,12 +202,6 @@ fun ProfileScreen(state: AuthUiState, vm: AuthViewModel) {
         }
     }
 
-    LaunchedEffect(photoStatus) {
-        val notice = photoStatus ?: return@LaunchedEffect
-        photoStatus = null
-        snackbarHostState.showSnackbar(notice, duration = SnackbarDuration.Short)
-    }
-
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
@@ -214,7 +212,6 @@ fun ProfileScreen(state: AuthUiState, vm: AuthViewModel) {
                         uriToJpeg(context, uri)
                     }
                     photoError = null
-                    photoStatus = null
                     pendingAction = "photo"
                     vm.uploadAvatar(jpegBytes)
                 } catch (e: Exception) {
@@ -708,6 +705,7 @@ private fun PasswordField(
             unfocusedContainerColor = Color.White,
             focusedBorderColor = ProfileBlue,
             unfocusedBorderColor = Color(0xFFD3DDEB),
+            focusedLabelColor = ProfileBlue,
             cursorColor = ProfileBlue
         )
     )

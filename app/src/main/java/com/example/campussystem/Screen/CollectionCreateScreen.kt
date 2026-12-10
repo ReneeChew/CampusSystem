@@ -278,7 +278,12 @@ fun AdminNewCollectionScreen(
                 isError = nameError != null,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CollectionBlue,
+                    focusedLabelColor = CollectionBlue,
+                    cursorColor = CollectionBlue
+                )
             )
             nameError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
 
@@ -293,7 +298,12 @@ fun AdminNewCollectionScreen(
                 isError = emailError != null,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CollectionBlue,
+                    focusedLabelColor = CollectionBlue,
+                    cursorColor = CollectionBlue
+                )
             )
             emailError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
 
@@ -308,7 +318,12 @@ fun AdminNewCollectionScreen(
                 isError = phoneError != null,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CollectionBlue,
+                    focusedLabelColor = CollectionBlue,
+                    cursorColor = CollectionBlue
+                )
             )
             phoneError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
 
@@ -324,7 +339,12 @@ fun AdminNewCollectionScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(80.dp),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = CollectionBlue,
+                    focusedLabelColor = CollectionBlue,
+                    cursorColor = CollectionBlue
+                )
             )
             notesError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
 

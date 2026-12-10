@@ -28,7 +28,8 @@ data class ItemMatchNotification(
     val foundReportId: String,
     val lostItemName: String,
     val foundItemName: String,
-    val isRead: Boolean
+    val isRead: Boolean,
+    val createdAt: String
 )
 
 data class SavedItem(
@@ -109,7 +110,8 @@ object ItemReportRepository {
                     foundReportId = it.getString("found_report_id"),
                     lostItemName = it.getString("lost_item_name"),
                     foundItemName = it.getString("found_item_name"),
-                    isRead = it.getBoolean("is_read")
+                    isRead = it.getBoolean("is_read"),
+                    createdAt = it.getString("created_at")
                 )
             }
         }

@@ -65,7 +65,7 @@ fun SearchItemsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
         val matchesCategory = selectedCategory == "All" ||
             report.category.equals(selectedCategory, ignoreCase = true)
 
-        isFound && matchesQuery && matchesCategory
+        isFound && !isCollectedItemStatus(report.status) && matchesQuery && matchesCategory
     }
 
     Box(modifier = Modifier.fillMaxSize().background(SearchBackground)
@@ -203,7 +203,12 @@ fun SearchItemsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
                         onValueChange = { saveNoteInput = it },
                         label = { Text("Note (optional)") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = SearchBlue,
+                            focusedLabelColor = SearchBlue,
+                            cursorColor = SearchBlue
+                        )
                     )
                 }
             },

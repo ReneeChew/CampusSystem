@@ -221,7 +221,9 @@ fun AdminAppointmentsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
                 shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White
+                    unfocusedContainerColor = Color.White,
+                    focusedBorderColor = AdminApptsBlue,
+                    cursorColor = AdminApptsBlue
                 )
             )
 

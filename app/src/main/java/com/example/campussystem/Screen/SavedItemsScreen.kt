@@ -43,6 +43,10 @@ fun SavedItemsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
     var noteInput by rememberSaveable(editingItemId) {
         mutableStateOf(editingItemId?.let { id -> state.savedItems.find { it.id == id }?.note }.orEmpty())
     }
+    val visibleSavedItems = state.savedItems.filterNot { saved ->
+        val currentStatus = state.reports.find { it.id == saved.id }?.status ?: saved.status
+        isCollectedItemStatus(currentStatus)
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(SavedBackground)
         .statusBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
@@ -59,7 +63,7 @@ fun SavedItemsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
                 Text(it, color = SavedError, fontSize = 13.sp)
             }
 
-            if (state.savedItems.isEmpty()) {
+            if (visibleSavedItems.isEmpty()) {
                 Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Filled.Bookmark, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(48.dp))
@@ -68,7 +72,7 @@ fun SavedItemsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
                     }
                 }
             } else {
-                state.savedItems.forEach { saved ->
+                visibleSavedItems.forEach { saved ->
                     val statusInfo = getItemStatusInfo(
                         reportKind = saved.kind,
                         reportStatus = saved.status,
@@ -104,7 +108,12 @@ fun SavedItemsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
                     onValueChange = { noteInput = it },
                     label = { Text("Note") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = SavedBlue,
+                        focusedLabelColor = SavedBlue,
+                        cursorColor = SavedBlue
+                    )
                 )
             },
             confirmButton = {

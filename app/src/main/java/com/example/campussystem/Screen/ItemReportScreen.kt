@@ -3,17 +3,11 @@ package com.example.campussystem.Screen
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.app.DatePickerDialog as AndroidDatePickerDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.SelectableDates
 import androidx.compose.ui.platform.LocalConfiguration
-import java.time.Instant
 import java.util.Calendar
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.DayOfWeek
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.activity.compose.BackHandler
@@ -61,7 +55,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 private val ItemBackground = Color(0xFFE8EEFA)
 private val ItemText = Color(0xFF17233A)
@@ -161,7 +154,7 @@ private fun ItemList(state: ItemReportUiState, auth: AuthUiState, vm: ItemReport
             report.location.contains(searchQuery, ignoreCase = true) ||
             report.category.contains(searchQuery, ignoreCase = true) ||
             report.description.contains(searchQuery, ignoreCase = true)
-        matchesKind && matchesQuery
+        matchesKind && matchesQuery && (auth.isAdmin || !isCollectedItemStatus(report.status))
     }
 
     Box(modifier = Modifier.fillMaxSize().background(ItemBackground)
@@ -779,7 +772,12 @@ private fun ItemDetail(
                 onValueChange = { detailNote = it },
                 label = { Text("Note (optional)") },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ItemBlue,
+                    focusedLabelColor = ItemBlue,
+                    cursorColor = ItemBlue
+                )
             )
         },
         confirmButton = {
@@ -836,58 +834,17 @@ private fun ItemDetail(
             }
         }
 
-        val initialMillis = runCatching {
-            LocalDate.parse(selectedDate)
-                .atStartOfDay(ZoneOffset.UTC)
-                .toInstant()
-                .toEpochMilli()
-        }.getOrNull() ?: tomorrowKl.atStartOfDay(ZoneOffset.UTC)
-            .toInstant()
-            .toEpochMilli()
-
-        val datePickerState = key(showDatePicker, selectedDate) {
-            rememberDatePickerState(
-                initialSelectedDateMillis = initialMillis,
-                selectableDates = object : SelectableDates {
-                    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                        val date = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
-                        if (date.isBefore(tomorrowKl)) return false
-                        val maxDate = todayKl.plusDays(30)
-                        if (date.isAfter(maxDate)) return false
-                        val dow = date.dayOfWeek
-                        return dow != DayOfWeek.SATURDAY && dow != DayOfWeek.SUNDAY
-                    }
-                    override fun isSelectableYear(year: Int): Boolean {
-                        val maxDate = todayKl.plusDays(30)
-                        return year >= tomorrowKl.year && year <= maxDate.year
-                    }
+        if (showDatePicker) {
+            ScheduleCalendarDialog(
+                initialDate = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(tomorrowKl),
+                today = todayKl,
+                onDismiss = { showDatePicker = false },
+                onConfirm = { chosen ->
+                    selectedDate = chosen.toString()
+                    scheduleError = null
+                    showDatePicker = false
                 }
             )
-        }
-
-        if (showDatePicker) {
-            DatePickerDialog(
-                onDismissRequest = { showDatePicker = false },
-                confirmButton = {
-                    TextButton(onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val chosen = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                            selectedDate = chosen.toString()
-                            scheduleError = null
-                        }
-                        showDatePicker = false
-                    }) {
-                        Text("OK", color = ItemBlue)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDatePicker = false }) {
-                        Text("Cancel", color = ItemText)
-                    }
-                }
-            ) {
-                DatePicker(state = datePickerState)
-            }
         }
 
         val timeFormatter = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)

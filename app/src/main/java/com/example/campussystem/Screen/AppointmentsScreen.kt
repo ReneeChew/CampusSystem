@@ -31,7 +31,6 @@ import com.example.campussystem.ViewModel.ItemReportViewModel
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.DayOfWeek
-import java.time.Instant
 import kotlinx.coroutines.launch
 
 private val ApptsText = Color(0xFF17233A)
@@ -154,53 +153,17 @@ fun AppointmentsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
             }
         }
 
-        val initialMillis = runCatching {
-            LocalDate.parse(newDate).atStartOfDay(klZone).toInstant().toEpochMilli()
-        }.getOrNull() ?: tomorrowKl.atStartOfDay(klZone).toInstant().toEpochMilli()
-
-        val datePickerState = key(newDate) {
-            rememberDatePickerState(
-                initialSelectedDateMillis = initialMillis,
-                selectableDates = object : SelectableDates {
-                    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                        val date = Instant.ofEpochMilli(utcTimeMillis).atZone(klZone).toLocalDate()
-                        if (date.isBefore(tomorrowKl)) return false
-                        val maxDate = todayKl.plusDays(30)
-                        if (date.isAfter(maxDate)) return false
-                        val dow = date.dayOfWeek
-                        return dow != DayOfWeek.SATURDAY && dow != DayOfWeek.SUNDAY
-                    }
-                    override fun isSelectableYear(year: Int): Boolean {
-                        val maxDate = todayKl.plusDays(30)
-                        return year >= tomorrowKl.year && year <= maxDate.year
-                    }
+        if (showDatePicker) {
+            ScheduleCalendarDialog(
+                initialDate = runCatching { LocalDate.parse(newDate) }.getOrDefault(tomorrowKl),
+                today = todayKl,
+                onDismiss = { showDatePicker = false },
+                onConfirm = { chosen ->
+                    newDate = chosen.toString()
+                    rescheduleError = null
+                    showDatePicker = false
                 }
             )
-        }
-
-        if (showDatePicker) {
-            DatePickerDialog(
-                onDismissRequest = { showDatePicker = false },
-                confirmButton = {
-                    TextButton(onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val chosen = Instant.ofEpochMilli(millis).atZone(klZone).toLocalDate()
-                            newDate = chosen.toString()
-                            rescheduleError = null
-                        }
-                        showDatePicker = false
-                    }) {
-                        Text("OK", color = ApptsBlue)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDatePicker = false }) {
-                        Text("Cancel", color = ApptsText)
-                    }
-                }
-            ) {
-                DatePicker(state = datePickerState)
-            }
         }
 
         val timeFormatter = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)

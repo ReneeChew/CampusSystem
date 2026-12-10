@@ -24,6 +24,25 @@ import com.example.campussystem.Data.FeedbackRepository
 import com.example.campussystem.Data.ItemMatchNotification
 import com.example.campussystem.Data.RegisteredAccountRepository
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private data class NotificationRow(
+    val time: Instant,
+    val feedback: FeedbackNotification? = null,
+    val item: ItemMatchNotification? = null
+)
+
+private fun notificationTime(value: String): Instant =
+    runCatching { Instant.parse(value) }.getOrNull()
+        ?: runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
+        ?: runCatching {
+            LocalDateTime.parse(value, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+                .atZone(ZoneId.of("Asia/Kuala_Lumpur")).toInstant()
+        }.getOrDefault(Instant.MIN)
 
 @Composable
 fun NotificationsScreen(
@@ -53,6 +72,11 @@ fun NotificationsScreen(
     }
 
     val totalEmpty = notifications.isEmpty() && feedbackNotices.isEmpty()
+    val orderedNotifications = remember(notifications, feedbackNotices) {
+        (feedbackNotices.map { NotificationRow(notificationTime(it.createdAt), feedback = it) } +
+            notifications.map { NotificationRow(notificationTime(it.createdAt), item = it) })
+            .sortedByDescending { it.time }
+    }
 
     Box(
         modifier = Modifier
@@ -99,8 +123,8 @@ fun NotificationsScreen(
                 BackPageHeader("Notifications", onBack)
                 error?.let { Text(it, color = Color(0xFFB42318), fontSize = 14.sp) }
 
-                // Feedback Notifications (Admin replies)
-                feedbackNotices.forEach { notice ->
+                orderedNotifications.forEach { entry ->
+                entry.feedback?.let { notice ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -179,8 +203,7 @@ fun NotificationsScreen(
                     }
                 }
 
-                // Item Match Notifications
-                notifications.forEach { notice ->
+                entry.item?.let { notice ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -246,6 +269,7 @@ fun NotificationsScreen(
                             }
                         }
                     }
+                }
                 }
             }
             if (isLoading) {

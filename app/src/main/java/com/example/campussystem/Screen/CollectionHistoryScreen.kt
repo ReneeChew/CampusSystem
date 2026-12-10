@@ -209,7 +209,12 @@ fun AdminCollectionHistoryScreen(
                             label = { Text("Collector Name *") },
                             singleLine = true,
                             isError = editNameError != null,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = CollectionBlue,
+                                focusedLabelColor = CollectionBlue,
+                                cursorColor = CollectionBlue
+                            )
                         )
                         editNameError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
                     }
@@ -221,7 +226,12 @@ fun AdminCollectionHistoryScreen(
                             label = { Text("Collector Email *") },
                             singleLine = true,
                             isError = editEmailError != null,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = CollectionBlue,
+                                focusedLabelColor = CollectionBlue,
+                                cursorColor = CollectionBlue
+                            )
                         )
                         editEmailError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
                     }
@@ -233,7 +243,12 @@ fun AdminCollectionHistoryScreen(
                             label = { Text("Phone / Student ID (Optional)") },
                             singleLine = true,
                             isError = editPhoneError != null,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = CollectionBlue,
+                                focusedLabelColor = CollectionBlue,
+                                cursorColor = CollectionBlue
+                            )
                         )
                         editPhoneError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
                     }
@@ -244,7 +259,12 @@ fun AdminCollectionHistoryScreen(
                             onValueChange = { editNotes = it; editNotesError = null },
                             label = { Text("Remarks / Notes (Optional)") },
                             isError = editNotesError != null,
-                            modifier = Modifier.fillMaxWidth().height(80.dp)
+                            modifier = Modifier.fillMaxWidth().height(80.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = CollectionBlue,
+                                focusedLabelColor = CollectionBlue,
+                                cursorColor = CollectionBlue
+                            )
                         )
                         editNotesError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
                     }

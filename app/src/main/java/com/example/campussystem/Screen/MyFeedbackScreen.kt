@@ -152,7 +152,9 @@ fun MyFeedbackScreen(
             isError = commentError != null,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White
+                unfocusedContainerColor = Color.White,
+                focusedBorderColor = FeedbackBlue,
+                cursorColor = FeedbackBlue
             )
         )
         commentError?.let { err ->

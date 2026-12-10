@@ -131,7 +131,7 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                Button(
+                TextButton(
                     onClick = {
                         val targetId = item.id
                         deletingCandidateId = null
@@ -140,15 +140,14 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
                             feedbacks = FeedbackRepository.getAllFeedbacks()
                             successMessage = "User feedback deleted."
                         }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = AdminFeedbackDelete)
+                    }
                 ) {
-                    Text("Delete")
+                    Text("Delete", color = Color(0xFFB42318))
                 }
             },
             dismissButton = {
-                OutlinedButton(onClick = { deletingCandidateId = null }) {
-                    Text("Cancel")
+                TextButton(onClick = { deletingCandidateId = null }) {
+                    Text("Cancel", color = AdminFeedbackText)
                 }
             }
         )

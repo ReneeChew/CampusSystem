@@ -13,6 +13,7 @@ import com.example.campussystem.Data.RecentlyViewedStore
 import com.example.campussystem.Data.SavedItem
 import com.example.campussystem.Screen.HomeItem
 import com.example.campussystem.Screen.getItemStatusInfo
+import com.example.campussystem.Screen.isCollectedItemStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -318,7 +319,8 @@ class ItemReportViewModel : ViewModel() {
             for (id in ids) {
                 val existingReport = _state.value.reports.find { it.id == id }
                 val existingSaved = _state.value.savedItems.find { it.id == id }
-                if (existingReport != null && existingReport.kind.equals("found", ignoreCase = true)) {
+                if (existingReport != null && existingReport.kind.equals("found", ignoreCase = true) &&
+                    !isCollectedItemStatus(existingReport.status)) {
                     val statusInfo = getItemStatusInfo(
                         reportKind = existingReport.kind,
                         reportStatus = existingReport.status,
@@ -340,7 +342,8 @@ class ItemReportViewModel : ViewModel() {
                             report = existingReport
                         )
                     )
-                } else if (existingSaved != null && existingSaved.kind.equals("found", ignoreCase = true)) {
+                } else if (existingSaved != null && existingSaved.kind.equals("found", ignoreCase = true) &&
+                    !isCollectedItemStatus(existingSaved.status) && existingReport == null) {
                     val statusInfo = getItemStatusInfo(
                         reportKind = existingSaved.kind,
                         reportStatus = existingSaved.status,
@@ -381,7 +384,8 @@ class ItemReportViewModel : ViewModel() {
                 } else if (existingReport == null && existingSaved == null) {
                     runCatching {
                         val report = ItemReportRepository.get(id)
-                        if (report.kind.equals("found", ignoreCase = true)) {
+                        if (report.kind.equals("found", ignoreCase = true) &&
+                            !isCollectedItemStatus(report.status)) {
                             val statusInfo = getItemStatusInfo(
                                 reportKind = report.kind,
                                 reportStatus = report.status,

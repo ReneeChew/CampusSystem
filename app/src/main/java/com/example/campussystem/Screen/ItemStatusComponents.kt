@@ -31,6 +31,10 @@ data class ItemStatusInfo(
         }
 }
 
+fun isCollectedItemStatus(status: String): Boolean =
+    status.equals("collected", ignoreCase = true) ||
+        status.equals("completed", ignoreCase = true)
+
 fun getItemStatusInfo(
     reportKind: String,
     reportStatus: String,
@@ -52,9 +56,7 @@ fun getItemStatusInfo(
     }
 
     // 1. If the item has been collected or completed
-    if (reportStatus.equals("collected", ignoreCase = true) ||
-        reportStatus.equals("completed", ignoreCase = true)
-    ) {
+    if (isCollectedItemStatus(reportStatus)) {
         return ItemStatusInfo(
             label = "Collected",
             containerColor = Color(0xFFF3F4F6),
