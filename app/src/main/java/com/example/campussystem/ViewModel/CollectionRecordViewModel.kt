@@ -28,7 +28,7 @@ class CollectionRecordViewModel : ViewModel() {
         reportId: String,
         collectorName: String,
         collectorEmail: String,
-        collectorPhone: String,
+        collectorId: String,
         notes: String,
         onSuccess: () -> Unit
     ) = runTask {
@@ -36,7 +36,7 @@ class CollectionRecordViewModel : ViewModel() {
             reportId = reportId,
             collectorName = collectorName,
             collectorEmail = collectorEmail,
-            collectorPhone = collectorPhone,
+            collectorId = collectorId,
             notes = notes
         )
         val records = CollectionRecordRepository.listCollectionRecords()
@@ -51,7 +51,7 @@ class CollectionRecordViewModel : ViewModel() {
         recordId: String,
         collectorName: String,
         collectorEmail: String,
-        collectorPhone: String,
+        collectorId: String,
         notes: String,
         onSuccess: () -> Unit
     ) = runTask {
@@ -59,7 +59,7 @@ class CollectionRecordViewModel : ViewModel() {
             recordId = recordId,
             collectorName = collectorName,
             collectorEmail = collectorEmail,
-            collectorPhone = collectorPhone,
+            collectorId = collectorId,
             notes = notes
         )
         val records = CollectionRecordRepository.listCollectionRecords()

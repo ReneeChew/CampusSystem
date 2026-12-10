@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Info
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.campussystem.ViewModel.CollectionRecordUiState
@@ -36,9 +38,9 @@ private fun validateCollectorName(name: String): String? {
     if (trimmed.any { it.isDigit() }) {
         return "Collector name cannot contain numbers."
     }
-    val validNameRegex = Regex("^[a-zA-Z\\s'-]{2,50}$")
+    val validNameRegex = Regex("^[a-zA-Z\\s'-/@]{2,50}$")
     if (!validNameRegex.matches(trimmed)) {
-        return "Collector name can only contain letters, spaces, hyphens or apostrophes."
+        return "Collector name can only contain letters, spaces, hyphens, apostrophes, / or @."
     }
     return null
 }
@@ -55,13 +57,16 @@ private fun validateCollectorEmail(email: String): String? {
     return null
 }
 
-private fun validateCollectorPhone(phone: String): String? {
-    val trimmed = phone.trim()
-    if (trimmed.isEmpty()) return null
-
-    val validPhoneIdRegex = Regex("^[+]?[0-9a-zA-Z\\s-]{6,16}$")
-    if (!validPhoneIdRegex.matches(trimmed)) {
-        return "Please enter a valid phone number (e.g. 012-3456789) or Student ID."
+private fun validateStudentStaffId(id: String): String? {
+    val trimmed = id.trim()
+    if (trimmed.isEmpty()) {
+        return "Student / Staff ID is required."
+    }
+    if (!trimmed.all { it.isDigit() }) {
+        return "Student / Staff ID must contain numbers only."
+    }
+    if (trimmed.length != 7) {
+        return "Student / Staff ID must be exactly 7 digits."
     }
     return null
 }
@@ -111,13 +116,13 @@ fun AdminNewCollectionScreen(
 
     var collectorName by rememberSaveable { mutableStateOf("") }
     var collectorEmail by rememberSaveable { mutableStateOf("") }
-    var collectorPhone by rememberSaveable { mutableStateOf("") }
+    var collectorId by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
     var idVerified by rememberSaveable { mutableStateOf(false) }
 
     var nameError by rememberSaveable { mutableStateOf<String?>(null) }
     var emailError by rememberSaveable { mutableStateOf<String?>(null) }
-    var phoneError by rememberSaveable { mutableStateOf<String?>(null) }
+    var idError by rememberSaveable { mutableStateOf<String?>(null) }
     var notesError by rememberSaveable { mutableStateOf<String?>(null) }
     var itemError by rememberSaveable { mutableStateOf<String?>(null) }
     var verifyError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -135,29 +140,29 @@ fun AdminNewCollectionScreen(
         itemError = if (selectedFoundItem == null) "Please select a found item to collect." else null
         nameError = validateCollectorName(collectorName)
         emailError = validateCollectorEmail(collectorEmail)
-        phoneError = validateCollectorPhone(collectorPhone)
+        idError = validateStudentStaffId(collectorId)
         notesError = validateRemarks(notes)
         verifyError = if (!idVerified) "Please check the identity verification confirmation." else null
 
         if (itemError == null && nameError == null && emailError == null &&
-            phoneError == null && notesError == null && verifyError == null
+            idError == null && notesError == null && verifyError == null
         ) {
             collectionVm.createCollectionRecord(
                 reportId = selectedFoundItem!!.id,
                 collectorName = collectorName.trim(),
                 collectorEmail = collectorEmail.trim(),
-                collectorPhone = collectorPhone.trim(),
+                collectorId = collectorId.trim(),
                 notes = notes.trim(),
                 onSuccess = {
                     selectedFoundItemId = null
                     collectorName = ""
                     collectorEmail = ""
-                    collectorPhone = ""
+                    collectorId = ""
                     notes = ""
                     idVerified = false
                     nameError = null
                     emailError = null
-                    phoneError = null
+                    idError = null
                     notesError = null
                     itemError = null
                     verifyError = null
@@ -269,8 +274,8 @@ fun AdminNewCollectionScreen(
 
             OutlinedTextField(
                 value = collectorName,
-                onValueChange = {
-                    collectorName = it
+                onValueChange = { input ->
+                    collectorName = input.filter { it.isLetter() || it == ' ' || it == '-' || it == '\'' || it == '/' || it == '@' }
                     nameError = null
                 },
                 label = { Text("Collector Full Name *") },
@@ -308,14 +313,15 @@ fun AdminNewCollectionScreen(
             emailError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
 
             OutlinedTextField(
-                value = collectorPhone,
-                onValueChange = {
-                    collectorPhone = it
-                    phoneError = null
+                value = collectorId,
+                onValueChange = { input ->
+                    collectorId = input.filter { it.isDigit() }.take(7)
+                    idError = null
                 },
-                label = { Text("Phone Number / Student ID (Optional)") },
-                placeholder = { Text("e.g. 012-3456789 or 2201234") },
-                isError = phoneError != null,
+                label = { Text("Student / Staff ID *") },
+                placeholder = { Text("e.g. 2201234") },
+                isError = idError != null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(8.dp),
@@ -325,7 +331,7 @@ fun AdminNewCollectionScreen(
                     cursorColor = CollectionBlue
                 )
             )
-            phoneError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
+            idError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
 
             OutlinedTextField(
                 value = notes,
@@ -334,7 +340,7 @@ fun AdminNewCollectionScreen(
                     notesError = null
                 },
                 label = { Text("Admin Remarks / Notes (Optional)") },
-                placeholder = { Text("e.g. Verified IC & Student ID card") },
+                placeholder = { Text("e.g. Verified Student / Staff ID card") },
                 isError = notesError != null,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -369,7 +375,7 @@ fun AdminNewCollectionScreen(
                     )
                 )
                 Text(
-                    "I confirm that collector identity (IC / Student ID) has been verified.",
+                    "I confirm that collector identity (Student / Staff ID) has been verified.",
                     fontSize = 13.sp,
                     color = CollectionText,
                     modifier = Modifier.weight(1f)

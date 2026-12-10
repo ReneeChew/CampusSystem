@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,8 +43,8 @@ private fun validateCollectorName(name: String): String? {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return "Collector name is required."
     if (trimmed.any { it.isDigit() }) return "Collector name cannot contain numbers."
-    val validNameRegex = Regex("^[a-zA-Z\\s'-]{2,50}$")
-    if (!validNameRegex.matches(trimmed)) return "Collector name can only contain letters, spaces, hyphens or apostrophes."
+    val validNameRegex = Regex("^[a-zA-Z\\s'-/@]{2,50}$")
+    if (!validNameRegex.matches(trimmed)) return "Collector name can only contain letters, spaces, hyphens, apostrophes, / or @."
     return null
 }
 
@@ -54,11 +56,11 @@ private fun validateCollectorEmail(email: String): String? {
     return null
 }
 
-private fun validateCollectorPhone(phone: String): String? {
-    val trimmed = phone.trim()
-    if (trimmed.isEmpty()) return null
-    val validPhoneIdRegex = Regex("^[+]?[0-9a-zA-Z\\s-]{6,16}$")
-    if (!validPhoneIdRegex.matches(trimmed)) return "Please enter a valid phone number (e.g. 012-3456789) or Student ID."
+private fun validateStudentStaffId(id: String): String? {
+    val trimmed = id.trim()
+    if (trimmed.isEmpty()) return "Student / Staff ID is required."
+    if (!trimmed.all { it.isDigit() }) return "Student / Staff ID must contain numbers only."
+    if (trimmed.length != 7) return "Student / Staff ID must be exactly 7 digits."
     return null
 }
 
@@ -175,16 +177,15 @@ fun AdminCollectionHistoryScreen(
         }
     }
 
-    // EDIT COLLECTION RECORD DIALOG
     editingRecord?.let { record ->
         var editName by rememberSaveable(editingRecordId) { mutableStateOf(record.collectorName) }
         var editEmail by rememberSaveable(editingRecordId) { mutableStateOf(record.collectorEmail) }
-        var editPhone by rememberSaveable(editingRecordId) { mutableStateOf(record.collectorPhone) }
+        var editId by rememberSaveable(editingRecordId) { mutableStateOf(record.collectorId) }
         var editNotes by rememberSaveable(editingRecordId) { mutableStateOf(record.notes) }
 
         var editNameError by rememberSaveable(editingRecordId) { mutableStateOf<String?>(null) }
         var editEmailError by rememberSaveable(editingRecordId) { mutableStateOf<String?>(null) }
-        var editPhoneError by rememberSaveable(editingRecordId) { mutableStateOf<String?>(null) }
+        var editIdError by rememberSaveable(editingRecordId) { mutableStateOf<String?>(null) }
         var editNotesError by rememberSaveable(editingRecordId) { mutableStateOf<String?>(null) }
 
         AlertDialog(
@@ -205,7 +206,10 @@ fun AdminCollectionHistoryScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         OutlinedTextField(
                             value = editName,
-                            onValueChange = { editName = it; editNameError = null },
+                            onValueChange = { input ->
+                                editName = input.filter { it.isLetter() || it == ' ' || it == '-' || it == '\'' || it == '/' || it == '@' }
+                                editNameError = null
+                            },
                             label = { Text("Collector Name *") },
                             singleLine = true,
                             isError = editNameError != null,
@@ -238,11 +242,16 @@ fun AdminCollectionHistoryScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         OutlinedTextField(
-                            value = editPhone,
-                            onValueChange = { editPhone = it; editPhoneError = null },
-                            label = { Text("Phone / Student ID (Optional)") },
+                            value = editId,
+                            onValueChange = { input ->
+                                editId = input.filter { it.isDigit() }.take(7)
+                                editIdError = null
+                            },
+                            label = { Text("Student / Staff ID *") },
+                            placeholder = { Text("e.g. 2201234") },
                             singleLine = true,
-                            isError = editPhoneError != null,
+                            isError = editIdError != null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = CollectionBlue,
@@ -250,14 +259,14 @@ fun AdminCollectionHistoryScreen(
                                 cursorColor = CollectionBlue
                             )
                         )
-                        editPhoneError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
+                        editIdError?.let { Text(it, color = CollectionError, fontSize = 12.sp) }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         OutlinedTextField(
                             value = editNotes,
                             onValueChange = { editNotes = it; editNotesError = null },
-                            label = { Text("Remarks / Notes (Optional)") },
+                            label = { Text("Admin Remarks / Notes (Optional)") },
                             isError = editNotesError != null,
                             modifier = Modifier.fillMaxWidth().height(80.dp),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -275,17 +284,17 @@ fun AdminCollectionHistoryScreen(
                     onClick = {
                         editNameError = validateCollectorName(editName)
                         editEmailError = validateCollectorEmail(editEmail)
-                        editPhoneError = validateCollectorPhone(editPhone)
+                        editIdError = validateStudentStaffId(editId)
                         editNotesError = validateRemarks(editNotes)
 
                         if (editNameError == null && editEmailError == null &&
-                            editPhoneError == null && editNotesError == null
+                            editIdError == null && editNotesError == null
                         ) {
                             collectionVm.updateCollectionRecord(
                                 recordId = record.id,
                                 collectorName = editName.trim(),
                                 collectorEmail = editEmail.trim(),
-                                collectorPhone = editPhone.trim(),
+                                collectorId = editId.trim(),
                                 notes = editNotes.trim(),
                                 onSuccess = {
                                     editingRecordId = null
@@ -306,7 +315,6 @@ fun AdminCollectionHistoryScreen(
         )
     }
 
-    // DELETE COLLECTION RECORD DIALOG
     deletingRecord?.let { record ->
         AlertDialog(
             onDismissRequest = { deletingRecordId = null },
@@ -448,8 +456,8 @@ private fun CollectionRecordCard(
                             Text("Collected by: ${record.collectorName}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CollectionBlue)
                             Text("Email: ${record.collectorEmail}", fontSize = 13.sp, color = CollectionText)
 
-                            if (record.collectorPhone.isNotBlank()) {
-                                Text("Phone/ID: ${record.collectorPhone}", fontSize = 13.sp, color = CollectionText)
+                            if (record.collectorId.isNotBlank()) {
+                                Text("Student/Staff ID: ${record.collectorId}", fontSize = 13.sp, color = CollectionText)
                             }
 
                             Text("Collected on: ${record.collectedAt}", fontSize = 12.sp, color = Color.Gray)
@@ -511,8 +519,8 @@ private fun CollectionRecordCard(
                     Text("Collected by: ${record.collectorName}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = CollectionBlue)
                     Text("Email: ${record.collectorEmail}", fontSize = 13.sp, color = CollectionText)
 
-                    if (record.collectorPhone.isNotBlank()) {
-                        Text("Phone/ID: ${record.collectorPhone}", fontSize = 13.sp, color = CollectionText)
+                    if (record.collectorId.isNotBlank()) {
+                        Text("Student/Staff ID: ${record.collectorId}", fontSize = 13.sp, color = CollectionText)
                     }
 
                     Text("Collected on: ${record.collectedAt}", fontSize = 12.sp, color = Color.Gray)

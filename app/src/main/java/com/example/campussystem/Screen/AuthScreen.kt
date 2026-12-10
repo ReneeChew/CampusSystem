@@ -36,6 +36,26 @@ private val ButtonBlue = Color(0xFF314A75)
 private val ErrorRed = Color(0xFFB42318)
 private val BoxText = Color(0xFF1769AA)
 
+private fun validateFullName(name: String): String? {
+    val trimmed = name.trim()
+
+    if (trimmed.isEmpty()) {
+        return "Full name is required."
+    }
+
+    if (trimmed.any { it.isDigit() }) {
+        return "Full name cannot contain numbers."
+    }
+
+    val validNameRegex = Regex("^[a-zA-Z\\s'-/@]{2,50}$")
+
+    if (!validNameRegex.matches(trimmed)) {
+        return "Full name can only contain letters, spaces, hyphens, apostrophes, / or @."
+    }
+
+    return null
+}
+
 @Composable
 fun AuthScreen(state: AuthUiState, vm: AuthViewModel) {
     val context = LocalContext.current
@@ -74,8 +94,11 @@ fun AuthScreen(state: AuthUiState, vm: AuthViewModel) {
         RegisterColumn(
             state = state,
             name = name,
-            onNameChange = {
-                name = it
+            onNameChange = { input ->
+                name = input.filter {
+                    it.isLetter() || it == ' ' || it == '-' ||
+                            it == '\'' || it == '/' || it == '@'
+                }
                 nameError = null
                 vm.clearMessage()
             },
@@ -99,9 +122,7 @@ fun AuthScreen(state: AuthUiState, vm: AuthViewModel) {
             emailError = emailError,
             passwordError = passwordError,
             onRegister = {
-                nameError = if (name.isBlank()) {
-                    "Full name is required."
-                } else null
+                nameError = validateFullName(name)
 
                 val emailPattern =
                     Regex("^[A-Za-z0-9._%+-]+@(student|tutor)\\.tarc\\.edu\\.my$")
@@ -173,7 +194,7 @@ fun AuthScreen(state: AuthUiState, vm: AuthViewModel) {
                     loginPassword = DemoPasswordStore.get(context, demoEmail)
                         ?: DemoPasswordStore.get(context, "demo_admin_password")
                         ?: DemoPasswordStore.get(context, "admin@admin.tarc.edu.my")
-                        ?: "admin1234"
+                        ?: "admin123"
                         ?: ""
                     loginPasswordVisible = false
                     emailError = null
@@ -189,7 +210,8 @@ fun AuthScreen(state: AuthUiState, vm: AuthViewModel) {
                     loginEmail = demoEmail
                     loginPassword = DemoPasswordStore.get(context, demoEmail)
                         ?: DemoPasswordStore.get(context, "demo_user_password")
-                        ?: ""
+                                ?: "user123"
+                                ?: ""
                     loginPasswordVisible = false
                     emailError = null
                     passwordError = null

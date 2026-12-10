@@ -63,6 +63,26 @@ private val CollegeEmailPattern =
 private val AdminEmailPattern =
     Regex("^[A-Za-z0-9._%+-]+@admin\\.tarc\\.edu\\.my$")
 
+private fun validateDisplayName(name: String): String? {
+    val trimmed = name.trim()
+
+    if (trimmed.isEmpty()) {
+        return "Display name is required."
+    }
+
+    if (trimmed.any { it.isDigit() }) {
+        return "Display name cannot contain numbers."
+    }
+
+    val validNameRegex = Regex("^[a-zA-Z\\s'-/@]{2,50}$")
+
+    if (!validNameRegex.matches(trimmed)) {
+        return "Display name can only contain letters, spaces, hyphens, apostrophes, / or @."
+    }
+
+    return null
+}
+
 @Composable
 fun ProfileScreen(state: AuthUiState, vm: AuthViewModel) {
     val context = LocalContext.current
@@ -228,9 +248,6 @@ fun ProfileScreen(state: AuthUiState, vm: AuthViewModel) {
         else -> "Member"
     }
 
-
-
-
     Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
@@ -337,8 +354,11 @@ fun ProfileScreen(state: AuthUiState, vm: AuthViewModel) {
                     value = fullName,
                     placeholder = "Enter your name",
                     error = nameError,
-                    onValueChange = {
-                        fullName = it
+                    onValueChange = { input ->
+                        fullName = input.filter {
+                            it.isLetter() || it == ' ' || it == '-' ||
+                                    it == '\'' || it == '/' || it == '@'
+                        }
                         nameError = null
                     }
                 )
@@ -362,7 +382,7 @@ fun ProfileScreen(state: AuthUiState, vm: AuthViewModel) {
                     onClick = {
                         val nameToSave = fullName.trim()
                         val emailToSave = email.trim().lowercase(Locale.ROOT)
-                        nameError = if (nameToSave.isEmpty()) "Display name is required." else null
+                        nameError = validateDisplayName(nameToSave)
                         emailError = when {
                             emailToSave.isEmpty() ||
                                 (state.isAdmin && emailToSave.substringBefore('@').isBlank()) ->

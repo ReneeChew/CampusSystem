@@ -134,8 +134,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(state.message) {
                     val notice = state.message?.takeIf {
                         it == "Signed in." || it == "Registered successfully." ||
-                            it == "Logged out." ||
-                            it == "Account deleted."
+                                it == "Logged out." ||
+                                it == "Account deleted."
                     } ?: return@LaunchedEffect
                     vm.clearMessage()
                     sessionSnackbarScope.launch {
@@ -184,443 +184,443 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(Modifier.fillMaxSize()) {
-                when {
-                    state.isRestoringSession -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(AppBackground),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                color = Color(0xFF2878BB)
-                            )
-                        }
-                    }
-
-                    state.userId == null -> {
-                        AuthScreen(state, vm)
-                    }
-
-                    else -> {
-                        val navigationItemColors = NavigationBarItemDefaults.colors(
-                            indicatorColor = AppBackground
-                        )
-                        val overlayDestination = when {
-                            state.isAdmin && selectedTab == "AdminFeedback" ->
-                                "adminFeedback"
-                            state.isAdmin && selectedTab == "Items" && itemState.page == "form" ->
-                                "adminReportForm"
-                            state.isAdmin && selectedTab == "Items" && itemState.page == "detail" ->
-                                "adminReportDetail"
-                            selectedTab == "Search" && itemState.page == "detail" ->
-                                "searchDetail"
-                            selectedTab == "Saved" && itemState.page == "detail" ->
-                                "savedDetail"
-                            selectedTab == "My Feedback" -> "feedback"
-                            selectedTab == "Notifications" && itemState.page == "detail" &&
-                                itemState.selected != null && itemState.fromNotifications ->
-                                "notificationsDetail"
-                            selectedTab == "Notifications" -> "notifications"
-                            selectedTab == "Home" && homeReportFlow && itemState.page == "form" ->
-                                "reportForm"
-                            selectedTab == "Home" && homeReportFlow && itemState.page == "detail" ->
-                                "reportDetail"
-                            else -> null
-                        }
-                        val baseTab = if (overlayDestination != null ||
-                            selectedTab in setOf("My Feedback", "Notifications", "AdminFeedback")) {
-                            if (state.isAdmin) "Stats" else "Home"
-                        } else selectedTab
-                        val overlaySnapshots = remember(state.userId) {
-                            mutableStateMapOf<String, com.example.campussystem.ViewModel.ItemReportUiState>()
-                        }
-                        SideEffect {
-                            if (overlayDestination != null) {
-                                overlaySnapshots[overlayDestination] = itemState
-                            }
-                        }
-                        val navEntrance = remember(state.userId) {
-                            MutableTransitionState(false).apply { targetState = true }
-                        }
-                        Box(Modifier.fillMaxSize()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(AppBackground)
-                        ) {
+                    when {
+                        state.isRestoringSession -> {
                             Box(
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(AppBackground),
+                                contentAlignment = Alignment.Center
                             ) {
-                                AnimatedContent(
-                                    targetState = Triple(baseTab, false, itemState),
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentKey = { (tab, inReportFlow, reportState) ->
-                                        tab to "main"
-                                    },
-                                    transitionSpec = {
-                                        fadeIn(animationSpec = tween(200)) togetherWith
-                                            fadeOut(animationSpec = tween(150))
-                                    },
-                                    label = "Screen transition"
-                                ) { (tab, inReportFlow, reportState) ->
-                                if (state.isAdmin && tab != "Profile" && tab != "Items" && tab != "Visits" && tab != "Stats" && tab != "Collect" && tab != "CollectHistory") {
-                                    ComingSoonScreen(tab)
-                                } else when (tab) {
-                                    "Collect", "CollectHistory" -> AdminCollectionScreen(
-                                        reportState = reportState,
-                                        reportVm = itemVm,
-                                        collectionState = collectionState,
-                                        collectionVm = collectionVm,
-                                        initialTab = if (tab == "CollectHistory") 1 else 0
-                                    )
-                                    "Stats" -> AdminStatsScreen(
-                                        state = reportState,
-                                        onNavigateToLost = {
-                                            itemVm.setListFilter("Lost")
-                                            selectedTab = "Items"
-                                        },
-                                        onNavigateToFound = {
-                                            itemVm.setListFilter("Found")
-                                            selectedTab = "Items"
-                                        },
-                                        onNavigateToVisits = {
-                                            selectedTab = "Visits"
-                                        },
-                                        onNavigateToCollect = {
-                                            selectedTab = "CollectHistory"
-                                        },
-                                        onViewAllFeedback = {
-                                            selectedTab = "AdminFeedback"
-                                        }
-                                    )
-                                    "Visits" -> AdminAppointmentsScreen(reportState, itemVm)
-                                    "Home" -> {
-                                        if (inReportFlow && reportState.page != "list") {
-                                            ItemReportScreen(reportState, state, itemVm) {
-                                                homeReportFlow = false
-                                                itemVm.showList()
-                                            }
-                                        } else HomeScreen(
-                                            state = state,
-                                            recentSearches = reportState.recentlyViewedItems,
-                                            reportedItems = reportState.reports
-                                                .filter { it.ownerId == state.userId && it.kind.equals("lost", ignoreCase = true) }
-                                                .map {
-                                                HomeItem(
-                                                    id = it.id,
-                                                    title = it.itemName,
-                                                    location = it.location,
-                                                    photo = reportState.reportPhotos[it.id],
-                                                    photoLoading = it.hasPhoto &&
-                                                        !reportState.reportPhotos.containsKey(it.id) &&
-                                                        it.id !in reportState.photoLoadFinishedIds,
-                                                    statusInfo = ItemStatusInfo(
-                                                        label = "Lost",
-                                                        containerColor = Color(0xFFFDE9E7),
-                                                        contentColor = Color(0xFFB42318),
-                                                        canBook = false,
-                                                        isReserved = false,
-                                                        isMyAppointment = false
-                                                    )
-                                                )
-                                            },
-                                            hasUnreadMessages = reportState.unreadCount > 0 ||
-                                                (state.userId?.let { uid -> FeedbackRepository.getUserNotifications(uid).any { !it.isRead } } ?: false),
-                                            onSubmitLost = {
-                                                itemVm.newReport("lost")
-                                                homeReportFlow = true
-                                            },
-                                            onAddFound = {
-                                                itemVm.newReport("found")
-                                                homeReportFlow = true
-                                            },
-                                            onViewReports = {
-                                                selectedTab = if (state.isAdmin) "AdminFeedback" else "My Feedback"
-                                            },
-                                            onNotifications = {
-                                                itemVm.showNotificationsList()
-                                                itemVm.refresh()
-                                                selectedTab = "Notifications"
-                                            },
-                                            onViewItem = { id ->
-                                                itemVm.openReport(id)
-                                                homeReportFlow = true
-                                            }
-                                        )
-                                    }
+                                CircularProgressIndicator(
+                                    color = Color(0xFF2878BB)
+                                )
+                            }
+                        }
 
-                                    "Search" -> SearchItemsScreen(reportState, itemVm)
-                                    "Saved" -> SavedItemsScreen(reportState, itemVm)
-                                    "Appts" -> AppointmentsScreen(reportState, itemVm)
-                                    "Items" -> ItemReportScreen(reportState.copy(page = "list"), state, itemVm) {
-                                        itemVm.showList()
-                                    }
-                                    "Notifications" -> if (reportState.page == "detail" &&
-                                        reportState.selected != null && reportState.fromNotifications) {
-                                        ItemReportScreen(reportState, state, itemVm) {
-                                            itemVm.showNotificationsList()
-                                        }
-                                    } else NotificationsScreen(
-                                        notifications = reportState.notifications,
-                                        userId = state.userId ?: "",
-                                        onBack = {
-                                            itemVm.showNotificationsList()
-                                            selectedTab = "Home"
-                                        },
-                                        onOpen = itemVm::openMatch,
-                                        onOpenFeedback = {
-                                            selectedTab = "My Feedback"
-                                        },
-                                        isLoading = reportState.busy,
-                                        error = reportState.error
-                                    )
-                                    "My Feedback" -> MyFeedbackScreen(
-                                        userId = state.userId ?: "",
-                                        userName = state.profile?.fullName ?: "Student",
-                                        userEmail = state.email
-                                    ) {
-                                        selectedTab = "Home"
-                                    }
-                                    "Profile" -> ProfileScreen(state, vm)
-                                    else -> ComingSoonScreen(tab)
-                                }
-                                }
-                                SnackbarHost(
-                                    hostState = homeReportSnackbar,
-                                    modifier = Modifier.align(Alignment.BottomCenter)
-                                        .padding(bottom = 16.dp)
-                                ) { data ->
-                                    Surface(
-                                        modifier = Modifier.fillMaxWidth()
-                                            .padding(horizontal = 20.dp),
-                                        color = Color(0xFF17233A),
-                                        shape = RoundedCornerShape(10.dp),
-                                        shadowElevation = 4.dp
-                                    ) {
-                                        Text(data.visuals.message, color = Color.White,
-                                            fontSize = 15.sp, modifier = Modifier.padding(14.dp))
-                                    }
+                        state.userId == null -> {
+                            AuthScreen(state, vm)
+                        }
+
+                        else -> {
+                            val navigationItemColors = NavigationBarItemDefaults.colors(
+                                indicatorColor = AppBackground
+                            )
+                            val overlayDestination = when {
+                                state.isAdmin && selectedTab == "AdminFeedback" ->
+                                    "adminFeedback"
+                                state.isAdmin && selectedTab == "Items" && itemState.page == "form" ->
+                                    "adminReportForm"
+                                state.isAdmin && selectedTab == "Items" && itemState.page == "detail" ->
+                                    "adminReportDetail"
+                                selectedTab == "Search" && itemState.page == "detail" ->
+                                    "searchDetail"
+                                selectedTab == "Saved" && itemState.page == "detail" ->
+                                    "savedDetail"
+                                selectedTab == "My Feedback" -> "feedback"
+                                selectedTab == "Notifications" && itemState.page == "detail" &&
+                                        itemState.selected != null && itemState.fromNotifications ->
+                                    "notificationsDetail"
+                                selectedTab == "Notifications" -> "notifications"
+                                selectedTab == "Home" && homeReportFlow && itemState.page == "form" ->
+                                    "reportForm"
+                                selectedTab == "Home" && homeReportFlow && itemState.page == "detail" ->
+                                    "reportDetail"
+                                else -> null
+                            }
+                            val baseTab = if (overlayDestination != null ||
+                                selectedTab in setOf("My Feedback", "Notifications", "AdminFeedback")) {
+                                if (state.isAdmin) "Stats" else "Home"
+                            } else selectedTab
+                            val overlaySnapshots = remember(state.userId) {
+                                mutableStateMapOf<String, com.example.campussystem.ViewModel.ItemReportUiState>()
+                            }
+                            SideEffect {
+                                if (overlayDestination != null) {
+                                    overlaySnapshots[overlayDestination] = itemState
                                 }
                             }
-
-                            AnimatedVisibility(
-                                visibleState = navEntrance,
-                                enter = slideInVertically(initialOffsetY = { it }) + fadeIn()
-                            ) {
-                            NavigationBar(
-                                containerColor = Color.White
-                            ) {
-                                if (state.isAdmin) {
-                                    listOf(
-                                        "Stats" to Icons.Filled.BarChart,
-                                        "Items" to Icons.Filled.Search,
-                                        "Visits" to Icons.Filled.CalendarToday,
-                                        "Collect" to Icons.Filled.Check,
-                                        "Profile" to Icons.Filled.Person
-                                    ).forEach { (tab, icon) ->
-                                        NavigationBarItem(
-                                            selected = selectedTab == tab,
-                                            colors = navigationItemColors,
-                                            onClick = {
-                                                homeReportFlow = false
-                                                selectedTab = tab
+                            val navEntrance = remember(state.userId) {
+                                MutableTransitionState(false).apply { targetState = true }
+                            }
+                            Box(Modifier.fillMaxSize()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(AppBackground)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        AnimatedContent(
+                                            targetState = Triple(baseTab, false, itemState),
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentKey = { (tab, inReportFlow, reportState) ->
+                                                tab to "main"
                                             },
-                                            icon = { Icon(icon, contentDescription = tab) },
-                                            label = { Text(tab) }
-                                        )
+                                            transitionSpec = {
+                                                fadeIn(animationSpec = tween(200)) togetherWith
+                                                        fadeOut(animationSpec = tween(150))
+                                            },
+                                            label = "Screen transition"
+                                        ) { (tab, inReportFlow, reportState) ->
+                                            if (state.isAdmin && tab != "Profile" && tab != "Items" && tab != "Visits" && tab != "Stats" && tab != "Collect" && tab != "CollectHistory") {
+                                                ComingSoonScreen(tab)
+                                            } else when (tab) {
+                                                "Collect", "CollectHistory" -> AdminCollectionScreen(
+                                                    reportState = reportState,
+                                                    reportVm = itemVm,
+                                                    collectionState = collectionState,
+                                                    collectionVm = collectionVm,
+                                                    initialTab = if (tab == "CollectHistory") 1 else 0
+                                                )
+                                                "Stats" -> AdminStatsScreen(
+                                                    state = reportState,
+                                                    onNavigateToLost = {
+                                                        itemVm.setListFilter("Lost")
+                                                        selectedTab = "Items"
+                                                    },
+                                                    onNavigateToFound = {
+                                                        itemVm.setListFilter("Found")
+                                                        selectedTab = "Items"
+                                                    },
+                                                    onNavigateToVisits = {
+                                                        selectedTab = "Visits"
+                                                    },
+                                                    onNavigateToCollect = {
+                                                        selectedTab = "CollectHistory"
+                                                    },
+                                                    onViewAllFeedback = {
+                                                        selectedTab = "AdminFeedback"
+                                                    }
+                                                )
+                                                "Visits" -> AdminAppointmentsScreen(reportState, itemVm)
+                                                "Home" -> {
+                                                    if (inReportFlow && reportState.page != "list") {
+                                                        ItemReportScreen(reportState, state, itemVm) {
+                                                            homeReportFlow = false
+                                                            itemVm.showList()
+                                                        }
+                                                    } else HomeScreen(
+                                                        state = state,
+                                                        recentSearches = reportState.recentlyViewedItems,
+                                                        reportedItems = reportState.reports
+                                                            .filter { it.ownerId == state.userId && it.kind.equals("lost", ignoreCase = true) }
+                                                            .map {
+                                                                HomeItem(
+                                                                    id = it.id,
+                                                                    title = it.itemName,
+                                                                    location = it.location,
+                                                                    photo = reportState.reportPhotos[it.id],
+                                                                    photoLoading = it.hasPhoto &&
+                                                                            !reportState.reportPhotos.containsKey(it.id) &&
+                                                                            it.id !in reportState.photoLoadFinishedIds,
+                                                                    statusInfo = ItemStatusInfo(
+                                                                        label = "Lost",
+                                                                        containerColor = Color(0xFFFDE9E7),
+                                                                        contentColor = Color(0xFFB42318),
+                                                                        canBook = false,
+                                                                        isReserved = false,
+                                                                        isMyAppointment = false
+                                                                    )
+                                                                )
+                                                            },
+                                                        hasUnreadMessages = reportState.unreadCount > 0 ||
+                                                                (state.userId?.let { uid -> FeedbackRepository.getUserNotifications(uid).any { !it.isRead } } ?: false),
+                                                        onSubmitLost = {
+                                                            itemVm.newReport("lost")
+                                                            homeReportFlow = true
+                                                        },
+                                                        onAddFound = {
+                                                            itemVm.newReport("found")
+                                                            homeReportFlow = true
+                                                        },
+                                                        onViewReports = {
+                                                            selectedTab = if (state.isAdmin) "AdminFeedback" else "My Feedback"
+                                                        },
+                                                        onNotifications = {
+                                                            itemVm.showNotificationsList()
+                                                            itemVm.refresh()
+                                                            selectedTab = "Notifications"
+                                                        },
+                                                        onViewItem = { id ->
+                                                            itemVm.openReport(id)
+                                                            homeReportFlow = true
+                                                        }
+                                                    )
+                                                }
+
+                                                "Search" -> SearchItemsScreen(reportState, itemVm)
+                                                "Saved" -> SavedItemsScreen(reportState, itemVm)
+                                                "Appts" -> AppointmentsScreen(reportState, itemVm)
+                                                "Items" -> ItemReportScreen(reportState.copy(page = "list"), state, itemVm) {
+                                                    itemVm.showList()
+                                                }
+                                                "Notifications" -> if (reportState.page == "detail" &&
+                                                    reportState.selected != null && reportState.fromNotifications) {
+                                                    ItemReportScreen(reportState, state, itemVm) {
+                                                        itemVm.showNotificationsList()
+                                                    }
+                                                } else NotificationsScreen(
+                                                    notifications = reportState.notifications,
+                                                    userId = state.userId ?: "",
+                                                    onBack = {
+                                                        itemVm.showNotificationsList()
+                                                        selectedTab = "Home"
+                                                    },
+                                                    onOpen = itemVm::openMatch,
+                                                    onOpenFeedback = {
+                                                        selectedTab = "My Feedback"
+                                                    },
+                                                    isLoading = reportState.busy,
+                                                    error = reportState.error
+                                                )
+                                                "My Feedback" -> MyFeedbackScreen(
+                                                    userId = state.userId ?: "",
+                                                    userName = state.profile?.fullName ?: "Student",
+                                                    userEmail = state.email
+                                                ) {
+                                                    selectedTab = "Home"
+                                                }
+                                                "Profile" -> ProfileScreen(state, vm)
+                                                else -> ComingSoonScreen(tab)
+                                            }
+                                        }
+                                        SnackbarHost(
+                                            hostState = homeReportSnackbar,
+                                            modifier = Modifier.align(Alignment.BottomCenter)
+                                                .padding(bottom = 16.dp)
+                                        ) { data ->
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .padding(horizontal = 20.dp),
+                                                color = Color(0xFF17233A),
+                                                shape = RoundedCornerShape(10.dp),
+                                                shadowElevation = 4.dp
+                                            ) {
+                                                Text(data.visuals.message, color = Color.White,
+                                                    fontSize = 15.sp, modifier = Modifier.padding(14.dp))
+                                            }
+                                        }
                                     }
-                                } else {
-                                NavigationBarItem(
-                                    selected = baseTab == "Home",
-                                    colors = navigationItemColors,
-                                    onClick = {
-                                        if (homeReportFlow) {
+
+                                    AnimatedVisibility(
+                                        visibleState = navEntrance,
+                                        enter = slideInVertically(initialOffsetY = { it }) + fadeIn()
+                                    ) {
+                                        NavigationBar(
+                                            containerColor = Color.White
+                                        ) {
+                                            if (state.isAdmin) {
+                                                listOf(
+                                                    "Stats" to Icons.Filled.BarChart,
+                                                    "Items" to Icons.Filled.Search,
+                                                    "Visits" to Icons.Filled.CalendarToday,
+                                                    "Collect" to Icons.Filled.Check,
+                                                    "Profile" to Icons.Filled.Person
+                                                ).forEach { (tab, icon) ->
+                                                    NavigationBarItem(
+                                                        selected = selectedTab == tab,
+                                                        colors = navigationItemColors,
+                                                        onClick = {
+                                                            homeReportFlow = false
+                                                            selectedTab = tab
+                                                        },
+                                                        icon = { Icon(icon, contentDescription = tab) },
+                                                        label = { Text(tab) }
+                                                    )
+                                                }
+                                            } else {
+                                                NavigationBarItem(
+                                                    selected = baseTab == "Home",
+                                                    colors = navigationItemColors,
+                                                    onClick = {
+                                                        if (homeReportFlow) {
+                                                            homeReportFlow = false
+                                                            itemVm.showList()
+                                                        }
+                                                        selectedTab = "Home"
+                                                    },
+                                                    icon = {
+                                                        Icon(
+                                                            Icons.Filled.Home,
+                                                            contentDescription = "Home"
+                                                        )
+                                                    },
+                                                    label = { Text("Home") }
+                                                )
+
+                                                NavigationBarItem(
+                                                    selected = selectedTab == "Search",
+                                                    colors = navigationItemColors,
+                                                    onClick = {
+                                                        homeReportFlow = false
+                                                        selectedTab = "Search"
+                                                    },
+                                                    icon = {
+                                                        Icon(
+                                                            Icons.Filled.Search,
+                                                            contentDescription = "Search"
+                                                        )
+                                                    },
+                                                    label = { Text("Search") }
+                                                )
+
+                                                NavigationBarItem(
+                                                    selected = selectedTab == "Appts",
+                                                    colors = navigationItemColors,
+                                                    onClick = { selectedTab = "Appts" },
+                                                    icon = {
+                                                        Icon(
+                                                            Icons.Filled.CalendarToday,
+                                                            contentDescription = "Appointments"
+                                                        )
+                                                    },
+                                                    label = { Text("Appts") }
+                                                )
+
+                                                NavigationBarItem(
+                                                    selected = selectedTab == "Saved",
+                                                    colors = navigationItemColors,
+                                                    onClick = { selectedTab = "Saved" },
+                                                    icon = {
+                                                        Icon(
+                                                            Icons.Filled.BookmarkBorder,
+                                                            contentDescription = "Saved"
+                                                        )
+                                                    },
+                                                    label = { Text("Saved") }
+                                                )
+
+                                                NavigationBarItem(
+                                                    selected = selectedTab == "Profile",
+                                                    colors = navigationItemColors,
+                                                    onClick = { selectedTab = "Profile" },
+                                                    icon = {
+                                                        Icon(
+                                                            Icons.Filled.Person,
+                                                            contentDescription = "Profile"
+                                                        )
+                                                    },
+                                                    label = { Text("Profile") }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                AnimatedContent(
+                                    targetState = overlayDestination,
+                                    modifier = Modifier.fillMaxSize(),
+                                    transitionSpec = {
+                                        val returning = targetState == null ||
+                                                (initialState == "notificationsDetail" && targetState == "notifications") ||
+                                                (initialState == "reportForm" && targetState == "reportDetail") ||
+                                                (initialState == "adminReportForm" && targetState == "adminReportDetail")
+                                        slideInHorizontally(
+                                            initialOffsetX = { if (returning) -it else it },
+                                            animationSpec = tween(220)
+                                        ) togetherWith slideOutHorizontally(
+                                            targetOffsetX = { if (returning) it else -it },
+                                            animationSpec = tween(220)
+                                        )
+                                    },
+                                    label = "Full screen page"
+                                ) { destination ->
+                                    val displayedState = if (destination == overlayDestination) itemState
+                                    else overlaySnapshots[destination] ?: itemState
+                                    when (destination) {
+                                        "adminFeedback" -> AdminFeedbackScreen {
+                                            selectedTab = "Stats"
+                                        }
+                                        "feedback" -> MyFeedbackScreen(
+                                            userId = state.userId ?: "",
+                                            userName = state.profile?.fullName ?: "Student",
+                                            userEmail = state.email
+                                        ) { selectedTab = "Home" }
+                                        "notifications" -> NotificationsScreen(
+                                            notifications = displayedState.notifications,
+                                            userId = state.userId ?: "",
+                                            onBack = {
+                                                itemVm.showNotificationsList()
+                                                selectedTab = "Home"
+                                            },
+                                            onOpen = itemVm::openMatch,
+                                            onOpenFeedback = {
+                                                selectedTab = "My Feedback"
+                                            },
+                                            isLoading = destination == overlayDestination && displayedState.busy,
+                                            error = displayedState.error
+                                        )
+                                        "notificationsDetail" -> displayedState.selected?.let {
+                                            ItemReportScreen(
+                                                displayedState.copy(page = "detail"), state, itemVm
+                                            ) {
+                                                itemVm.showNotificationsList()
+                                            }
+                                        }
+                                        "reportForm", "reportDetail" -> ItemReportScreen(
+                                            displayedState.copy(page = if (destination == "reportForm")
+                                                "form" else "detail"), state, itemVm
+                                        ) {
                                             homeReportFlow = false
                                             itemVm.showList()
                                         }
-                                        selectedTab = "Home"
-                                    },
-                                    icon = {
-                                        Icon(
-                                            Icons.Filled.Home,
-                                            contentDescription = "Home"
+                                        "adminReportForm", "adminReportDetail" -> ItemReportScreen(
+                                            displayedState.copy(page = if (destination == "adminReportForm")
+                                                "form" else "detail"), state, itemVm, itemVm::showList
                                         )
-                                    },
-                                    label = { Text("Home") }
-                                )
-
-                                NavigationBarItem(
-                                    selected = selectedTab == "Search",
-                                    colors = navigationItemColors,
-                                    onClick = {
-                                        homeReportFlow = false
-                                        selectedTab = "Search"
-                                    },
-                                    icon = {
-                                        Icon(
-                                            Icons.Filled.Search,
-                                            contentDescription = "Search"
-                                        )
-                                    },
-                                    label = { Text("Search") }
-                                )
-
-                                NavigationBarItem(
-                                    selected = selectedTab == "Appts",
-                                    colors = navigationItemColors,
-                                    onClick = { selectedTab = "Appts" },
-                                    icon = {
-                                        Icon(
-                                            Icons.Filled.CalendarToday,
-                                            contentDescription = "Appointments"
-                                        )
-                                    },
-                                    label = { Text("Appts") }
-                                )
-
-                                NavigationBarItem(
-                                    selected = selectedTab == "Saved",
-                                    colors = navigationItemColors,
-                                    onClick = { selectedTab = "Saved" },
-                                    icon = {
-                                        Icon(
-                                            Icons.Filled.BookmarkBorder,
-                                            contentDescription = "Saved"
-                                        )
-                                    },
-                                    label = { Text("Saved") }
-                                )
-
-                                NavigationBarItem(
-                                    selected = selectedTab == "Profile",
-                                    colors = navigationItemColors,
-                                    onClick = { selectedTab = "Profile" },
-                                    icon = {
-                                        Icon(
-                                            Icons.Filled.Person,
-                                            contentDescription = "Profile"
-                                        )
-                                    },
-                                    label = { Text("Profile") }
-                                )
-                                }
-                            }
-                            }
-                        }
-                        AnimatedContent(
-                            targetState = overlayDestination,
-                            modifier = Modifier.fillMaxSize(),
-                            transitionSpec = {
-                                val returning = targetState == null ||
-                                    (initialState == "notificationsDetail" && targetState == "notifications") ||
-                                    (initialState == "reportForm" && targetState == "reportDetail") ||
-                                    (initialState == "adminReportForm" && targetState == "adminReportDetail")
-                                slideInHorizontally(
-                                    initialOffsetX = { if (returning) -it else it },
-                                    animationSpec = tween(220)
-                                ) togetherWith slideOutHorizontally(
-                                    targetOffsetX = { if (returning) it else -it },
-                                    animationSpec = tween(220)
-                                )
-                            },
-                            label = "Full screen page"
-                        ) { destination ->
-                            val displayedState = if (destination == overlayDestination) itemState
-                                else overlaySnapshots[destination] ?: itemState
-                            when (destination) {
-                                "adminFeedback" -> AdminFeedbackScreen {
-                                    selectedTab = "Stats"
-                                }
-                                "feedback" -> MyFeedbackScreen(
-                                    userId = state.userId ?: "",
-                                    userName = state.profile?.fullName ?: "Student",
-                                    userEmail = state.email
-                                ) { selectedTab = "Home" }
-                                "notifications" -> NotificationsScreen(
-                                    notifications = displayedState.notifications,
-                                    userId = state.userId ?: "",
-                                    onBack = {
-                                        itemVm.showNotificationsList()
-                                        selectedTab = "Home"
-                                    },
-                                    onOpen = itemVm::openMatch,
-                                    onOpenFeedback = {
-                                        selectedTab = "My Feedback"
-                                    },
-                                    isLoading = destination == overlayDestination && displayedState.busy,
-                                    error = displayedState.error
-                                )
-                                "notificationsDetail" -> displayedState.selected?.let {
-                                    ItemReportScreen(
-                                        displayedState.copy(page = "detail"), state, itemVm
-                                    ) {
-                                        itemVm.showNotificationsList()
+                                        "searchDetail" -> displayedState.selected?.let {
+                                            ItemReportScreen(
+                                                displayedState.copy(page = "detail"), state, itemVm
+                                            ) {
+                                                itemVm.showList()
+                                            }
+                                        }
+                                        "savedDetail" -> displayedState.selected?.let {
+                                            ItemReportScreen(
+                                                displayedState.copy(page = "detail"), state, itemVm
+                                            ) {
+                                                itemVm.showList()
+                                            }
+                                        }
+                                        else -> Box(Modifier.fillMaxSize())
                                     }
                                 }
-                                "reportForm", "reportDetail" -> ItemReportScreen(
-                                    displayedState.copy(page = if (destination == "reportForm")
-                                        "form" else "detail"), state, itemVm
-                                ) {
-                                    homeReportFlow = false
-                                    itemVm.showList()
-                                }
-                                "adminReportForm", "adminReportDetail" -> ItemReportScreen(
-                                    displayedState.copy(page = if (destination == "adminReportForm")
-                                        "form" else "detail"), state, itemVm, itemVm::showList
-                                )
-                                "searchDetail" -> displayedState.selected?.let {
-                                    ItemReportScreen(
-                                        displayedState.copy(page = "detail"), state, itemVm
-                                    ) {
-                                        itemVm.showList()
-                                    }
-                                }
-                                "savedDetail" -> displayedState.selected?.let {
-                                    ItemReportScreen(
-                                        displayedState.copy(page = "detail"), state, itemVm
-                                    ) {
-                                        itemVm.showList()
-                                    }
-                                }
-                                else -> Box(Modifier.fillMaxSize())
                             }
                         }
                     }
-                }
-                }
-                if (state.userId == null && hadSignedInSession) {
-                    val exitBar = remember {
-                        MutableTransitionState(true).apply { targetState = false }
-                    }
-                    AnimatedVisibility(
-                        visibleState = exitBar,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-                    ) {
-                        LogoutNavigationBar(lastNavWasAdmin)
-                    }
-                    LaunchedEffect(exitBar.isIdle, exitBar.currentState) {
-                        if (exitBar.isIdle && !exitBar.currentState) {
-                            hadSignedInSession = false
+                    if (state.userId == null && hadSignedInSession) {
+                        val exitBar = remember {
+                            MutableTransitionState(true).apply { targetState = false }
+                        }
+                        AnimatedVisibility(
+                            visibleState = exitBar,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                        ) {
+                            LogoutNavigationBar(lastNavWasAdmin)
+                        }
+                        LaunchedEffect(exitBar.isIdle, exitBar.currentState) {
+                            if (exitBar.isIdle && !exitBar.currentState) {
+                                hadSignedInSession = false
+                            }
                         }
                     }
-                }
-                SnackbarHost(
-                    hostState = sessionSnackbar,
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .padding(bottom = if (state.userId == null) 16.dp else 88.dp)
-                ) { data ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        color = Color(0xFF17233A),
-                        shape = RoundedCornerShape(10.dp),
-                        shadowElevation = 4.dp
-                    ) {
-                        Text(data.visuals.message, color = Color.White, fontSize = 15.sp,
-                            modifier = Modifier.padding(14.dp))
+                    SnackbarHost(
+                        hostState = sessionSnackbar,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = if (state.userId == null) 16.dp else 88.dp)
+                    ) { data ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            color = Color(0xFF17233A),
+                            shape = RoundedCornerShape(10.dp),
+                            shadowElevation = 4.dp
+                        ) {
+                            Text(data.visuals.message, color = Color.White, fontSize = 15.sp,
+                                modifier = Modifier.padding(14.dp))
+                        }
                     }
-                }
                 }
             }
         }

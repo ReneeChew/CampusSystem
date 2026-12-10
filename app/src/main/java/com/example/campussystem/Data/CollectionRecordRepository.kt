@@ -11,7 +11,7 @@ data class CollectionRecord(
     val location: String,
     val collectorName: String,
     val collectorEmail: String,
-    val collectorPhone: String = "",
+    val collectorId: String = "",
     val notes: String = "",
     val adminName: String = "",
     val collectedAt: String
@@ -48,14 +48,14 @@ object CollectionRecordRepository {
         reportId: String,
         collectorName: String,
         collectorEmail: String,
-        collectorPhone: String,
+        collectorId: String,
         notes: String
     ): CollectionRecord {
         val args = accounts.tokenBody()
             .put("p_report_id", reportId)
             .put("p_collector_name", collectorName)
             .put("p_collector_email", collectorEmail)
-            .put("p_collector_phone", collectorPhone)
+            .put("p_collector_id", collectorId)
             .put("p_notes", notes)
 
         val remote = runCatching {
@@ -79,7 +79,7 @@ object CollectionRecordRepository {
             location = report?.location ?: "Counter",
             collectorName = collectorName,
             collectorEmail = collectorEmail,
-            collectorPhone = collectorPhone,
+            collectorId = collectorId,
             notes = notes,
             adminName = "Admin",
             collectedAt = nowStr
@@ -92,14 +92,14 @@ object CollectionRecordRepository {
         recordId: String,
         collectorName: String,
         collectorEmail: String,
-        collectorPhone: String,
+        collectorId: String,
         notes: String
     ): CollectionRecord {
         val args = accounts.tokenBody()
             .put("p_record_id", recordId)
             .put("p_collector_name", collectorName)
             .put("p_collector_email", collectorEmail)
-            .put("p_collector_phone", collectorPhone)
+            .put("p_collector_id", collectorId)
             .put("p_notes", notes)
 
         val remote = runCatching {
@@ -119,7 +119,7 @@ object CollectionRecordRepository {
             val updated = old.copy(
                 collectorName = collectorName,
                 collectorEmail = collectorEmail,
-                collectorPhone = collectorPhone,
+                collectorId = collectorId,
                 notes = notes
             )
             localCollectionRecords[idx] = updated
@@ -144,7 +144,7 @@ object CollectionRecordRepository {
         location = row.optString("location", ""),
         collectorName = row.getString("collector_name"),
         collectorEmail = row.getString("collector_email"),
-        collectorPhone = row.optString("collector_phone", ""),
+        collectorId = row.optString("collector_id", ""),
         notes = row.optString("notes", ""),
         adminName = row.optString("admin_name", "Admin"),
         collectedAt = row.optString("collected_at", "")
