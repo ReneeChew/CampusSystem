@@ -964,10 +964,10 @@ private fun MatchNotifications(state: ItemReportUiState, vm: ItemReportViewModel
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Text(
-                        "Possible match: ${notice.lostItemName}",
+                        notice.matchLabel,
                         fontWeight = if (notice.isRead) FontWeight.Normal else FontWeight.Bold
                     )
-                    Text("Found item: ${notice.foundItemName}")
+                    Text(notice.matchDescription)
                     Text("Tap to view the found report", color = ItemBlue, fontSize = 12.sp)
                 }
             }

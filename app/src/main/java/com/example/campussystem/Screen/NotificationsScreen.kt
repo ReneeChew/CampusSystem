@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -156,11 +157,12 @@ fun NotificationsScreen(
                                         )
                                     }
                                 }
-                                Column(Modifier.weight(1f)) {
+                                Column(Modifier.weight(1f).padding(start = 5.dp)) {
                                     Text(
                                         notice.title,
                                         fontSize = 16.sp,
-                                        color = Color(0xFF17233A),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF1E3A5F),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -229,20 +231,24 @@ fun NotificationsScreen(
                                         )
                                     }
                                 }
-                                Column(Modifier.weight(1f)) {
+                                Column(Modifier.weight(1f).padding(start = 5.dp)) {
                                     Text(
-                                        "Similar item found",
+                                        notice.matchLabel,
                                         fontSize = 16.sp,
-                                        color = Color(0xFF17233A),
-                                        maxLines = 1,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when (notice.matchedFields.size) {
+                                            1 -> Color(0xFF9A5700)
+                                            2 -> Color(0xFF2878BB)
+                                            3 -> Color(0xFF167347)
+                                            else -> Color(0xFF17233A)
+                                        },
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        "A found item, ${notice.foundItemName}, looks similar to your lost report.",
+                                        notice.matchDescription,
                                         color = Color(0xFF687386),
-                                        fontSize = 13.sp,
-                                        maxLines = 3,
-                                        overflow = TextOverflow.Ellipsis
+                                        fontSize = 13.sp
                                     )
                                 }
                                 Surface(

@@ -29,8 +29,19 @@ data class ItemMatchNotification(
     val lostItemName: String,
     val foundItemName: String,
     val isRead: Boolean,
-    val createdAt: String
-)
+    val createdAt: String,
+    val matchedFields: List<String> = emptyList()
+) {
+    val matchLabel: String get() = when (matchedFields.size) {
+        1 -> "Half match (1/3)"
+        2 -> "Strong match (2/3)"
+        3 -> "Full match (3/3)"
+        else -> "Possible match"
+    }
+    val matchDescription: String get() =
+        "Found item: $foundItemName\nLost report: $lostItemName" +
+            if (matchedFields.isEmpty()) "" else "\nMatched: ${matchedFields.joinToString(", ")}."
+}
 
 data class SavedItem(
     val id: String,
@@ -111,7 +122,10 @@ object ItemReportRepository {
                     lostItemName = it.getString("lost_item_name"),
                     foundItemName = it.getString("found_item_name"),
                     isRead = it.getBoolean("is_read"),
-                    createdAt = it.getString("created_at")
+                    createdAt = it.getString("created_at"),
+                    matchedFields = it.optJSONArray("matched_fields")?.let { fields ->
+                        (0 until fields.length()).map { index -> fields.getString(index) }
+                    }.orEmpty()
                 )
             }
         }

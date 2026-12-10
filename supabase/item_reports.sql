@@ -94,9 +94,15 @@ begin
     where (l.id = p_report_id or f.id = p_report_id)
       and l.owner_id <> f.owner_id
       and (
-          lower(trim(l.item_name)) = lower(trim(f.item_name))
-          or lower(trim(l.category)) = lower(trim(f.category))
-          or lower(trim(l.location)) = lower(trim(f.location))
+          (regexp_replace(lower(l.item_name), '[^[:alnum:]]+', '', 'g') <> ''
+           and regexp_replace(lower(l.item_name), '[^[:alnum:]]+', '', 'g') =
+               regexp_replace(lower(f.item_name), '[^[:alnum:]]+', '', 'g'))
+          or (regexp_replace(lower(l.category), '[^[:alnum:]]+', '', 'g') <> ''
+              and regexp_replace(lower(l.category), '[^[:alnum:]]+', '', 'g') =
+                  regexp_replace(lower(f.category), '[^[:alnum:]]+', '', 'g'))
+          or (regexp_replace(lower(l.location), '[^[:alnum:]]+', '', 'g') <> ''
+              and regexp_replace(lower(l.location), '[^[:alnum:]]+', '', 'g') =
+                  regexp_replace(lower(f.location), '[^[:alnum:]]+', '', 'g'))
       )
     on conflict (lost_report_id, found_report_id) do nothing;
 end;
@@ -214,6 +220,20 @@ begin
         'id', n.id, 'lost_report_id', n.lost_report_id,
         'found_report_id', n.found_report_id,
         'lost_item_name', l.item_name, 'found_item_name', f.item_name,
+        'matched_fields', to_jsonb(array_remove(array[
+            case when regexp_replace(lower(l.item_name), '[^[:alnum:]]+', '', 'g') <> ''
+                and regexp_replace(lower(l.item_name), '[^[:alnum:]]+', '', 'g') =
+                    regexp_replace(lower(f.item_name), '[^[:alnum:]]+', '', 'g')
+                then 'Item name' end,
+            case when regexp_replace(lower(l.category), '[^[:alnum:]]+', '', 'g') <> ''
+                and regexp_replace(lower(l.category), '[^[:alnum:]]+', '', 'g') =
+                    regexp_replace(lower(f.category), '[^[:alnum:]]+', '', 'g')
+                then 'Category' end,
+            case when regexp_replace(lower(l.location), '[^[:alnum:]]+', '', 'g') <> ''
+                and regexp_replace(lower(l.location), '[^[:alnum:]]+', '', 'g') =
+                    regexp_replace(lower(f.location), '[^[:alnum:]]+', '', 'g')
+                then 'Location' end
+        ]::text[], null)),
         'is_read', n.is_read, 'created_at', n.created_at
     ) order by n.created_at desc), '[]'::jsonb)
     into result
