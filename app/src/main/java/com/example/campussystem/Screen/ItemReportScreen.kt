@@ -342,6 +342,19 @@ private fun ItemForm(
     var showFieldErrors by rememberSaveable(editing?.id, state.page) { mutableStateOf(false) }
     var categoryExpanded by remember { mutableStateOf(false) }
 
+    fun clearFormError() {
+        localError = null
+        vm.clearFeedback()
+    }
+
+    LaunchedEffect(state.error) {
+        state.error?.let { error ->
+            localError = if (error.contains("invalid input syntax for type date", ignoreCase = true)) {
+                "Please select a valid date."
+            } else error
+        }
+    }
+
     fun validateText(input: String, label: String): String? {
         val trimmed = input.trim()
         if (trimmed.isBlank()) return "$label required"
@@ -353,28 +366,36 @@ private fun ItemForm(
         return null
     }
 
-    val nameError = if (showFieldErrors) validateText(name, "Item name") else null
-    val categoryError = if (showFieldErrors && category.isBlank()) "Category required" else null
-    val locationError = if (showFieldErrors) validateText(location, "Location") else null
-    val descriptionError = if (showFieldErrors && description.isNotBlank()) {
+    val nameValidationError = validateText(name, "Item name")
+    val categoryValidationError = if (category.isBlank()) "Category required" else null
+    val locationValidationError = validateText(location, "Location")
+    val descriptionValidationError = if (description.isNotBlank()) {
         val trimmed = description.trim()
         val letterCount = trimmed.count { it.isLetter() }
         val hasWord = Regex("[a-zA-Z]{2,}").containsMatchIn(trimmed)
         val consecutiveConsonants = Regex("(?i)[bcdfghjklmnpqrstvwxyz]{5,}")
-        if (!hasWord || letterCount < 2 || consecutiveConsonants.containsMatchIn(trimmed)) "Enter valid description" else null
+        when {
+            !hasWord || letterCount < 2 -> "At least 2 letters"
+            consecutiveConsonants.containsMatchIn(trimmed) -> "Check description"
+            else -> null
+        }
     } else null
     val parsedDate = runCatching { LocalDate.parse(date.trim()) }.getOrNull()
-    val dateError = when {
-        !showFieldErrors -> null
+    val dateValidationError = when {
         date.isBlank() -> "Date required"
         parsedDate == null || parsedDate.isAfter(LocalDate.now()) -> "Choose a valid date"
         else -> null
     }
+    val nameError = nameValidationError.takeIf { showFieldErrors }
+    val categoryError = categoryValidationError.takeIf { showFieldErrors }
+    val locationError = locationValidationError.takeIf { showFieldErrors }
+    val descriptionError = descriptionValidationError.takeIf { showFieldErrors }
+    val dateError = dateValidationError.takeIf { showFieldErrors }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             runCatching { withContext(Dispatchers.IO) { uriToJpeg(context, uri) } }
-                .onSuccess { vm.setDraftPhoto(it); localError = null }
+                .onSuccess { vm.setDraftPhoto(it); clearFormError() }
                 .onFailure { localError = it.message ?: "Could not open photo." }
         }
     }
@@ -389,7 +410,7 @@ private fun ItemForm(
             context,
             { _, year, month, day ->
                 date = LocalDate.of(year, month + 1, day).toString()
-                localError = null
+                clearFormError()
             },
             initial.year, initial.monthValue - 1, initial.dayOfMonth
         ).apply {
@@ -427,7 +448,7 @@ private fun ItemForm(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-        FormField("Item name", name, { name = it; localError = null }, error = nameError)
+        FormField("Item name", name, { name = it; clearFormError() }, error = nameError)
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             FieldLabel("Category", categoryError)
             Box {
@@ -450,13 +471,13 @@ private fun ItemForm(
                         DropdownMenuItem(text = { Text(option) }, onClick = {
                             category = option
                             categoryExpanded = false
-                            localError = null
+                            clearFormError()
                         })
                     }
                 }
             }
         }
-        FormField("Location", location, { location = it; localError = null }, error = locationError)
+        FormField("Location", location, { location = it; clearFormError() }, error = locationError)
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             FieldLabel(if (kind == "lost") "Date lost" else "Date found", dateError)
             Row(
@@ -474,29 +495,31 @@ private fun ItemForm(
             }
         }
         FormField("Description (optional)", description,
-            { description = it; localError = null }, singleLine = false, error = descriptionError)
-        Feedback(state, vm)
+            { description = it; clearFormError() }, singleLine = false, error = descriptionError,
+            placeholder = "Leave blank or enter a description with at least two letters.")
         localError?.let { Text(it, color = ItemError, fontSize = 12.sp) }
         Button(
             onClick = {
                 showFieldErrors = true
+                vm.clearFeedback()
                 localError = if (photo != null && photo!!.size > 5 * 1024 * 1024)
                     "Photo must be 5 MB or smaller." else null
-                if (nameError == null && categoryError == null && locationError == null &&
-                    descriptionError == null && dateError == null && localError == null
+                if (nameValidationError == null && categoryValidationError == null &&
+                    locationValidationError == null && descriptionValidationError == null &&
+                    dateValidationError == null && localError == null
                 ) vm.saveReport(
                     kind, name.trim(), category.trim(), location.trim(),
                     date.trim(), description.trim(), photo
                 )
             },
-            enabled = !state.busy,
+            enabled = !state.savingReport,
             modifier = Modifier.fillMaxWidth().height(48.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ItemBlue,
                 contentColor = Color.White
             ),
             shape = RoundedCornerShape(10.dp)
-        ) { Text(if (state.busy) "Saving..." else if (editing == null) "Submit report" else "Save changes",
+        ) { Text(if (state.savingReport) "Saving..." else if (editing == null) "Submit report" else "Save changes",
             fontSize = 16.sp) }
         }
     }
@@ -505,7 +528,7 @@ private fun ItemForm(
 @Composable
 private fun FormField(
     label: String, value: String, onChange: (String) -> Unit,
-    singleLine: Boolean = true, error: String? = null
+    singleLine: Boolean = true, error: String? = null, placeholder: String? = null
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -528,7 +551,15 @@ private fun FormField(
                 textStyle = TextStyle(color = ItemText, fontSize = 16.sp),
                 cursorBrush = SolidColor(ItemBlue),
                 modifier = (if (singleLine) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
-                    .onFocusChanged { focused = it.isFocused }
+                    .onFocusChanged { focused = it.isFocused },
+                decorationBox = { innerTextField ->
+                    Box {
+                        if (value.isEmpty() && placeholder != null) {
+                            Text(placeholder, color = Color(0xFF98A2B3), fontSize = 14.sp)
+                        }
+                        innerTextField()
+                    }
+                }
             )
         }
     }

@@ -172,12 +172,9 @@ fun AuthScreen(state: AuthUiState, vm: AuthViewModel) {
                     loginEmail = demoEmail
                     loginPassword = DemoPasswordStore.get(context, demoEmail)
                         ?: DemoPasswordStore.get(context, "demo_admin_password")
-<<<<<<< HEAD
                         ?: DemoPasswordStore.get(context, "admin@admin.tarc.edu.my")
                         ?: "admin1234"
-=======
                         ?: ""
->>>>>>> 8db651bb787e9f5f1ddf2fb0dfa611882193b029
                     loginPasswordVisible = false
                     emailError = null
                     passwordError = null

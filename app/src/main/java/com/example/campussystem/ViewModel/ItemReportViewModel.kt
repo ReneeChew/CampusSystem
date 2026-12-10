@@ -31,6 +31,7 @@ data class ItemReportUiState(
     val draftKind: String = "lost",
     val draftPhoto: ByteArray? = null,
     val busy: Boolean = false,
+    val savingReport: Boolean = false,
     val error: String? = null,
     val message: String? = null,
     val fromNotifications: Boolean = false,
@@ -46,7 +47,7 @@ class ItemReportViewModel : ViewModel() {
     val state = _state.asStateFlow()
     private val loadingPhotoIds = mutableSetOf<String>()
 
-    fun refresh() = runTask {
+    fun refresh() = runTask(clearError = _state.value.page != "form") {
         refreshData()
     }
 
@@ -177,7 +178,7 @@ class ItemReportViewModel : ViewModel() {
     fun saveReport(
         kind: String, itemName: String, category: String,
         location: String, happenedOn: String, description: String, photo: ByteArray?
-    ) = runTask {
+    ) = runTask(reportSave = true) {
         val editing = _state.value.selected?.takeIf { _state.value.page == "form" }
         val saved = ItemReportRepository.save(
             editing?.id, kind, itemName, category, location, happenedOn, description, photo
@@ -496,9 +497,17 @@ class ItemReportViewModel : ViewModel() {
         return ItemReportRepository.getSlotAvailability(date)
     }
 
-    private fun runTask(block: suspend () -> Unit) {
+    private fun runTask(
+        reportSave: Boolean = false,
+        clearError: Boolean = true,
+        block: suspend () -> Unit
+    ) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true, error = null)
+            _state.value = _state.value.copy(
+                busy = true,
+                savingReport = reportSave || _state.value.savingReport,
+                error = if (clearError) null else _state.value.error
+            )
             try {
                 block()
             } catch (e: Exception) {
@@ -506,7 +515,10 @@ class ItemReportViewModel : ViewModel() {
                     error = e.message ?: "Could not complete the request. Please try again."
                 )
             } finally {
-                _state.value = _state.value.copy(busy = false)
+                _state.value = _state.value.copy(
+                    busy = false,
+                    savingReport = if (reportSave) false else _state.value.savingReport
+                )
             }
         }
     }
