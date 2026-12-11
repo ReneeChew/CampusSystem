@@ -145,6 +145,17 @@ class MainActivity : ComponentActivity() {
                         sessionSnackbar.showSnackbar(notice, duration = SnackbarDuration.Short)
                     }
                 }
+                LaunchedEffect(itemState.message) {
+                    if (itemState.message == "Report deleted successfully.") {
+                        itemVm.clearFeedback()
+                        sessionSnackbarScope.launch {
+                            sessionSnackbar.showSnackbar(
+                                "Report deleted successfully.",
+                                duration = SnackbarDuration.Short
+                            )
+                        }
+                    }
+                }
                 LaunchedEffect(itemState.message, selectedTab, state.isAdmin) {
                     if (!state.isAdmin && selectedTab == "Home" &&
                         itemState.message == "Report submitted successfully.") {
