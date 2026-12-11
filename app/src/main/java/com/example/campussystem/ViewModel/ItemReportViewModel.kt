@@ -220,7 +220,7 @@ class ItemReportViewModel : ViewModel() {
         }
         _state.value = _state.value.copy(
             savedItems = updated,
-            message = "Item added to saved watchlist."
+            message = "Added to watchlist successfully"
         )
     }
 
@@ -231,7 +231,7 @@ class ItemReportViewModel : ViewModel() {
         }
         _state.value = _state.value.copy(
             savedItems = updated,
-            message = "Watchlist note updated."
+            message = "Watchlist updated successfully"
         )
     }
 
@@ -240,7 +240,7 @@ class ItemReportViewModel : ViewModel() {
         val updated = _state.value.savedItems.filter { it.id != reportId }
         _state.value = _state.value.copy(
             savedItems = updated,
-            message = "Item removed from saved."
+            message = "Removed from watchlist successfully"
         )
     }
 
