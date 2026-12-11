@@ -206,7 +206,7 @@ class ItemReportViewModel : ViewModel() {
         _state.value = _state.value.copy(
             page = "list", selected = null,
             reportPhotos = _state.value.reportPhotos - report.id,
-            message = "Report deleted."
+            message = "Report deleted successfully."
         )
     }
 

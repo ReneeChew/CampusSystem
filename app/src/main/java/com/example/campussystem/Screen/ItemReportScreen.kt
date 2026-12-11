@@ -77,7 +77,7 @@ fun ItemReportScreen(
     val snackbarScope = rememberCoroutineScope()
     LaunchedEffect(state.message) {
         if (state.message in setOf("Report submitted successfully.",
-                "Report updated successfully.", "Report deleted.")) {
+                "Report updated successfully.")) {
             val notice = state.message ?: return@LaunchedEffect
             vm.clearFeedback()
             snackbarScope.launch {
