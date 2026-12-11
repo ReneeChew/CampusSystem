@@ -47,6 +47,7 @@ fun MyFeedbackScreen(
     var rating by rememberSaveable { mutableIntStateOf(5) }
     var comments by rememberSaveable { mutableStateOf("") }
     var commentError by rememberSaveable { mutableStateOf<String?>(null) }
+    var successMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var editingFeedbackId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteCandidate by remember { mutableStateOf<FeedbackItem?>(null) }
 
@@ -108,6 +109,22 @@ fun MyFeedbackScreen(
     ) {
         BackPageHeader("My Feedback", onBack)
         Spacer(Modifier.height(14.dp))
+        successMessage?.let { msg ->
+            Surface(
+                color = Color(0xFFE8F5E9),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, Color(0xFF237455)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    msg,
+                    color = Color(0xFF237455),
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+        }
         Text(
             if (editingFeedbackId != null) "Edit your feedback" else "Rate your experience",
             fontSize = 18.sp,
@@ -183,6 +200,7 @@ fun MyFeedbackScreen(
                         scope.launch {
                             if (currentEditingId != null) {
                                 FeedbackRepository.updateFeedbackAsync(currentEditingId, currentRating, currentComments)
+                                successMessage = "Feedback updated successfully."
                             } else {
                                 FeedbackRepository.addFeedbackAsync(
                                     userId = currentUserId,
@@ -191,6 +209,7 @@ fun MyFeedbackScreen(
                                     rating = currentRating,
                                     comment = currentComments
                                 )
+                                successMessage = "Feedback submitted successfully."
                             }
                             refreshList()
                         }
@@ -335,6 +354,7 @@ fun MyFeedbackScreen(
                         scope.launch {
                             FeedbackRepository.deleteFeedbackAsync(targetId)
                             refreshList()
+                            successMessage = "Feedback deleted."
                         }
                     }
                 ) {

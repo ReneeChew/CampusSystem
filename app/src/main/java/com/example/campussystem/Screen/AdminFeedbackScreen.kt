@@ -157,11 +157,12 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
                     AdminFeedbackCard(
                         item = item,
                         onReplySubmitted = { replyText ->
+                            val isEditing = !item.adminReply.isNullOrBlank()
                             val updated = FeedbackRepository.replyToFeedbackAsync(item.id, replyText)
                             if (updated != null) {
                                 FeedbackRepository.saveReplyDraft(item.id, "")
                                 feedbacks = FeedbackRepository.getAllFeedbacks()
-                                successMessage = "Reply saved for ${item.userName}."
+                                successMessage = if (isEditing) "Reply updated for ${item.userName}." else "Reply sent to ${item.userName}."
                                 true
                             } else {
                                 successMessage = null
