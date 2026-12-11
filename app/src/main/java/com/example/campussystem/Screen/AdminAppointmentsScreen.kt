@@ -58,6 +58,23 @@ private data class CategorizedAdminAppt(
     val timeObj: LocalTime
 )
 
+fun isAppointmentExpired(dateObj: LocalDate, timeStr: String, now: ZonedDateTime): Boolean {
+    val today = now.toLocalDate()
+    val currentTime = now.toLocalTime()
+
+    if (dateObj.isBefore(today)) return true
+    if (dateObj.isAfter(today)) return false
+
+    val slotEndTime = when (timeStr.trim().uppercase()) {
+        "09:00 AM" -> LocalTime.of(10, 0)
+        "11:00 AM" -> LocalTime.of(12, 0)
+        "02:00 PM" -> LocalTime.of(15, 0)
+        "04:00 PM" -> LocalTime.of(17, 0)
+        else -> LocalTime.of(18, 0)
+    }
+    return currentTime.isAfter(slotEndTime) || currentTime == slotEndTime
+}
+
 fun categorizeAndSortAdminAppointments(
     appointments: List<Appointment>,
     zoneId: ZoneId = ZoneId.of("Asia/Kuala_Lumpur")
@@ -71,6 +88,10 @@ fun categorizeAndSortAdminAppointments(
         val timeObj = runCatching { LocalTime.parse(appt.scheduledTime, timeFormatter) }.getOrDefault(LocalTime.MIN)
         val status = appt.status.trim()
 
+        val isActuallyExpired = status.equals("Expired", ignoreCase = true) ||
+            ((status.equals("Scheduled", ignoreCase = true) || status.equals("Rescheduled", ignoreCase = true)) &&
+             isAppointmentExpired(dateObj, appt.scheduledTime, nowInMalaysia))
+
         val group = when {
             status.equals("Cancelled", ignoreCase = true) ->
                 AdminAppointmentGroup.CANCELLED
@@ -79,7 +100,7 @@ fun categorizeAndSortAdminAppointments(
                     status.equals("Collected", ignoreCase = true) ->
                 AdminAppointmentGroup.COMPLETED
 
-            status.equals("Expired", ignoreCase = true) ->
+            isActuallyExpired ->
                 AdminAppointmentGroup.EXPIRED
 
             status.equals("Scheduled", ignoreCase = true) ||
@@ -117,6 +138,9 @@ fun categorizeAndSortAdminAppointments(
 
 @Composable
 fun AdminAppointmentsScreen(state: ItemReportUiState, vm: ItemReportViewModel) {
+    LaunchedEffect(Unit) {
+        vm.refresh()
+    }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedYear by rememberSaveable { mutableStateOf("All Years") }
     var selectedStatus by rememberSaveable { mutableStateOf("All Status") }

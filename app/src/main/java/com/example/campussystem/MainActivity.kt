@@ -171,6 +171,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 LaunchedEffect(itemState.message) {
+                    val notice = itemState.message?.takeIf {
+                        it == "Added to watchlist successfully" ||
+                            it == "Watchlist updated successfully" ||
+                            it == "Removed from watchlist successfully"
+                    } ?: return@LaunchedEffect
+                    itemVm.clearFeedback()
+                    sessionSnackbarScope.launch {
+                        sessionSnackbar.showSnackbar(notice, duration = SnackbarDuration.Short)
+                    }
+                }
+
+                LaunchedEffect(itemState.message) {
                     if (itemState.message == "Appointment scheduled successfully.") {
                         selectedTab = "Search"
                         itemVm.showList()
