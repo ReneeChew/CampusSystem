@@ -63,6 +63,7 @@ import com.example.campussystem.Screen.AdminCollectionScreen
 import com.example.campussystem.Screen.AdminFeedbackScreen
 import com.example.campussystem.Screen.AdminStatsScreen
 
+import com.example.campussystem.ui.theme.CampusSystemTheme
 import com.example.campussystem.Data.FeedbackRepository
 import com.example.campussystem.Data.RegisteredAccountRepository
 import com.example.campussystem.ViewModel.AuthViewModel
@@ -80,7 +81,7 @@ class MainActivity : ComponentActivity() {
         FeedbackRepository.initialize(applicationContext)
 
         setContent {
-            MaterialTheme {
+            CampusSystemTheme(darkTheme = false, dynamicColor = false) {
                 val vm: AuthViewModel = viewModel()
                 val state by vm.state.collectAsState()
                 val itemVm: ItemReportViewModel = viewModel()
@@ -508,82 +509,85 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                AnimatedContent(
-                                    targetState = overlayDestination,
-                                    modifier = Modifier.fillMaxSize(),
-                                    transitionSpec = {
-                                        val returning = targetState == null ||
-                                                (initialState == "notificationsDetail" && targetState == "notifications") ||
-                                                (initialState == "reportForm" && targetState == "reportDetail") ||
-                                                (initialState == "adminReportForm" && targetState == "adminReportDetail")
-                                        slideInHorizontally(
-                                            initialOffsetX = { if (returning) -it else it },
-                                            animationSpec = tween(220)
-                                        ) togetherWith slideOutHorizontally(
-                                            targetOffsetX = { if (returning) it else -it },
-                                            animationSpec = tween(220)
-                                        )
-                                    },
-                                    label = "Full screen page"
-                                ) { destination ->
-                                    val displayedState = if (destination == overlayDestination) itemState
-                                    else overlaySnapshots[destination] ?: itemState
-                                    when (destination) {
-                                        "adminFeedback" -> AdminFeedbackScreen {
-                                            selectedTab = "Stats"
-                                        }
-                                        "feedback" -> MyFeedbackScreen(
-                                            userId = state.userId ?: "",
-                                            userName = state.profile?.fullName ?: "Student",
-                                            userEmail = state.email
-                                        ) { selectedTab = "Home" }
-                                        "notifications" -> NotificationsScreen(
-                                            notifications = displayedState.notifications,
-                                            userId = state.userId ?: "",
-                                            onBack = {
-                                                itemVm.showNotificationsList()
-                                                selectedTab = "Home"
-                                            },
-                                            onOpen = itemVm::openMatch,
-                                            onOpenFeedback = {
-                                                selectedTab = "My Feedback"
-                                            },
-                                            isLoading = destination == overlayDestination && displayedState.busy,
-                                            error = displayedState.error
-                                        )
-                                        "notificationsDetail" -> displayedState.selected?.let {
-                                            ItemReportScreen(
-                                                displayedState.copy(page = "detail"), state, itemVm
-                                            ) {
-                                                itemVm.showNotificationsList()
+                                if (overlayDestination != null) {
+                                    AnimatedContent(
+                                        targetState = overlayDestination,
+                                        modifier = Modifier.fillMaxSize(),
+                                        transitionSpec = {
+                                            val returning = targetState == null ||
+                                                    (initialState == "notificationsDetail" && targetState == "notifications") ||
+                                                    (initialState == "reportForm" && targetState == "reportDetail") ||
+                                                    (initialState == "adminReportForm" && targetState == "adminReportDetail")
+                                            slideInHorizontally(
+                                                initialOffsetX = { if (returning) -it else it },
+                                                animationSpec = tween(220)
+                                            ) togetherWith slideOutHorizontally(
+                                                targetOffsetX = { if (returning) it else -it },
+                                                animationSpec = tween(220)
+                                            )
+                                        },
+                                        label = "Full screen page"
+                                    ) { destination ->
+                                        if (destination != null) {
+                                            val displayedState = if (destination == overlayDestination) itemState
+                                            else overlaySnapshots[destination] ?: itemState
+                                            when (destination) {
+                                                "adminFeedback" -> AdminFeedbackScreen {
+                                                    selectedTab = "Stats"
+                                                }
+                                                "feedback" -> MyFeedbackScreen(
+                                                    userId = state.userId ?: "",
+                                                    userName = state.profile?.fullName ?: "Student",
+                                                    userEmail = state.email
+                                                ) { selectedTab = "Home" }
+                                                "notifications" -> NotificationsScreen(
+                                                    notifications = displayedState.notifications,
+                                                    userId = state.userId ?: "",
+                                                    onBack = {
+                                                        itemVm.showNotificationsList()
+                                                        selectedTab = "Home"
+                                                    },
+                                                    onOpen = itemVm::openMatch,
+                                                    onOpenFeedback = {
+                                                        selectedTab = "My Feedback"
+                                                    },
+                                                    isLoading = destination == overlayDestination && displayedState.busy,
+                                                    error = displayedState.error
+                                                )
+                                                "notificationsDetail" -> displayedState.selected?.let {
+                                                    ItemReportScreen(
+                                                        displayedState.copy(page = "detail"), state, itemVm
+                                                    ) {
+                                                        itemVm.showNotificationsList()
+                                                    }
+                                                }
+                                                "reportForm", "reportDetail" -> ItemReportScreen(
+                                                    displayedState.copy(page = if (destination == "reportForm")
+                                                        "form" else "detail"), state, itemVm
+                                                ) {
+                                                    homeReportFlow = false
+                                                    itemVm.showList()
+                                                }
+                                                "adminReportForm", "adminReportDetail" -> ItemReportScreen(
+                                                    displayedState.copy(page = if (destination == "adminReportForm")
+                                                        "form" else "detail"), state, itemVm, itemVm::showList
+                                                )
+                                                "searchDetail" -> displayedState.selected?.let {
+                                                    ItemReportScreen(
+                                                        displayedState.copy(page = "detail"), state, itemVm
+                                                    ) {
+                                                        itemVm.showList()
+                                                    }
+                                                }
+                                                "savedDetail" -> displayedState.selected?.let {
+                                                    ItemReportScreen(
+                                                        displayedState.copy(page = "detail"), state, itemVm
+                                                    ) {
+                                                        itemVm.showList()
+                                                    }
+                                                }
                                             }
                                         }
-                                        "reportForm", "reportDetail" -> ItemReportScreen(
-                                            displayedState.copy(page = if (destination == "reportForm")
-                                                "form" else "detail"), state, itemVm
-                                        ) {
-                                            homeReportFlow = false
-                                            itemVm.showList()
-                                        }
-                                        "adminReportForm", "adminReportDetail" -> ItemReportScreen(
-                                            displayedState.copy(page = if (destination == "adminReportForm")
-                                                "form" else "detail"), state, itemVm, itemVm::showList
-                                        )
-                                        "searchDetail" -> displayedState.selected?.let {
-                                            ItemReportScreen(
-                                                displayedState.copy(page = "detail"), state, itemVm
-                                            ) {
-                                                itemVm.showList()
-                                            }
-                                        }
-                                        "savedDetail" -> displayedState.selected?.let {
-                                            ItemReportScreen(
-                                                displayedState.copy(page = "detail"), state, itemVm
-                                            ) {
-                                                itemVm.showList()
-                                            }
-                                        }
-                                        else -> Box(Modifier.fillMaxSize())
                                     }
                                 }
                             }

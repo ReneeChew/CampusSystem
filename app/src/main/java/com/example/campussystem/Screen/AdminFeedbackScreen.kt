@@ -3,6 +3,8 @@ package com.example.campussystem.Screen
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,12 +34,25 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
     var feedbacks by remember { mutableStateOf(FeedbackRepository.getAllFeedbacks()) }
     var successMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingCandidateId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedRatingFilter by rememberSaveable { mutableStateOf("All") }
+    val ratingFilters = listOf("All", "5 Stars", "4 Stars", "3 Stars", "2 Stars", "1 Star")
     val scrollState = rememberScrollState()
 
     val deletingRecord = remember(deletingCandidateId, feedbacks) {
         if (deletingCandidateId != null) {
             feedbacks.find { it.id == deletingCandidateId }
         } else null
+    }
+
+    val filteredFeedbacks = remember(feedbacks, selectedRatingFilter) {
+        when (selectedRatingFilter) {
+            "5 Stars" -> feedbacks.filter { it.rating == 5 }
+            "4 Stars" -> feedbacks.filter { it.rating == 4 }
+            "3 Stars" -> feedbacks.filter { it.rating == 3 }
+            "2 Stars" -> feedbacks.filter { it.rating == 2 }
+            "1 Star" -> feedbacks.filter { it.rating == 1 }
+            else -> feedbacks
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -85,6 +100,40 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
                 }
             }
 
+            // Rating Filter Chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ratingFilters.forEach { filter ->
+                    val selected = selectedRatingFilter == filter
+                    val count = when (filter) {
+                        "5 Stars" -> feedbacks.count { it.rating == 5 }
+                        "4 Stars" -> feedbacks.count { it.rating == 4 }
+                        "3 Stars" -> feedbacks.count { it.rating == 3 }
+                        "2 Stars" -> feedbacks.count { it.rating == 2 }
+                        "1 Star" -> feedbacks.count { it.rating == 1 }
+                        else -> feedbacks.size
+                    }
+                    Surface(
+                        modifier = Modifier.clickable { selectedRatingFilter = filter },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (selected) AdminFeedbackBlue else Color.White,
+                        border = BorderStroke(1.dp, if (selected) AdminFeedbackBlue else Color(0xFFD6DDEA))
+                    ) {
+                        Text(
+                            text = "$filter ($count)",
+                            color = if (selected) Color.White else AdminFeedbackText,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+
             if (feedbacks.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -94,8 +143,17 @@ fun AdminFeedbackScreen(onBack: () -> Unit) {
                 ) {
                     Text("No user feedbacks submitted yet.", color = Color.Gray, fontSize = 16.sp)
                 }
+            } else if (filteredFeedbacks.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("No feedbacks found for $selectedRatingFilter.", color = Color.Gray, fontSize = 15.sp)
+                }
             } else {
-                feedbacks.forEach { item ->
+                filteredFeedbacks.forEach { item ->
                     AdminFeedbackCard(
                         item = item,
                         onReplySubmitted = { replyText ->
