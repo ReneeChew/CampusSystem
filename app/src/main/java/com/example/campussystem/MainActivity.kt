@@ -235,11 +235,11 @@ class MainActivity : ComponentActivity() {
                                     "adminFeedback"
                                 state.isAdmin && selectedTab == "Items" && itemState.page == "form" ->
                                     "adminReportForm"
-                                state.isAdmin && selectedTab == "Items" && itemState.page == "detail" ->
+                                state.isAdmin && selectedTab == "Items" && itemState.page == "detail" && itemState.selected != null ->
                                     "adminReportDetail"
-                                selectedTab == "Search" && itemState.page == "detail" ->
+                                selectedTab == "Search" && itemState.page == "detail" && itemState.selected != null ->
                                     "searchDetail"
-                                selectedTab == "Saved" && itemState.page == "detail" ->
+                                selectedTab == "Saved" && itemState.page == "detail" && itemState.selected != null ->
                                     "savedDetail"
                                 selectedTab == "My Feedback" -> "feedback"
                                 selectedTab == "Notifications" && itemState.page == "detail" &&
@@ -248,7 +248,7 @@ class MainActivity : ComponentActivity() {
                                 selectedTab == "Notifications" -> "notifications"
                                 selectedTab == "Home" && homeReportFlow && itemState.page == "form" ->
                                     "reportForm"
-                                selectedTab == "Home" && homeReportFlow && itemState.page == "detail" ->
+                                selectedTab == "Home" && homeReportFlow && itemState.page == "detail" && itemState.selected != null ->
                                     "reportDetail"
                                 else -> null
                             }
@@ -532,28 +532,28 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                if (overlayDestination != null) {
-                                    AnimatedContent(
-                                        targetState = overlayDestination,
-                                        modifier = Modifier.fillMaxSize(),
-                                        transitionSpec = {
-                                            val returning = targetState == null ||
-                                                    (initialState == "notificationsDetail" && targetState == "notifications") ||
-                                                    (initialState == "reportForm" && targetState == "reportDetail") ||
-                                                    (initialState == "adminReportForm" && targetState == "adminReportDetail")
-                                            slideInHorizontally(
-                                                initialOffsetX = { if (returning) -it else it },
-                                                animationSpec = tween(220)
-                                            ) togetherWith slideOutHorizontally(
-                                                targetOffsetX = { if (returning) it else -it },
-                                                animationSpec = tween(220)
-                                            )
-                                        },
-                                        label = "Full screen page"
-                                    ) { destination ->
-                                        if (destination != null) {
-                                            val displayedState = if (destination == overlayDestination) itemState
-                                            else overlaySnapshots[destination] ?: itemState
+                                AnimatedContent(
+                                    targetState = overlayDestination,
+                                    modifier = Modifier.fillMaxSize(),
+                                    transitionSpec = {
+                                        val returning = targetState == null ||
+                                                (initialState == "notificationsDetail" && targetState == "notifications") ||
+                                                (initialState == "reportForm" && targetState == "reportDetail") ||
+                                                (initialState == "adminReportForm" && targetState == "adminReportDetail")
+                                        slideInHorizontally(
+                                            initialOffsetX = { if (returning) -it else it },
+                                            animationSpec = tween(220)
+                                        ) togetherWith slideOutHorizontally(
+                                            targetOffsetX = { if (returning) it else -it },
+                                            animationSpec = tween(220)
+                                        )
+                                    },
+                                    label = "Full screen page"
+                                ) { destination ->
+                                    if (destination != null) {
+                                        val displayedState = if (destination == overlayDestination) itemState
+                                        else overlaySnapshots[destination] ?: itemState
+                                        Box(modifier = Modifier.fillMaxSize().background(AppBackground)) {
                                             when (destination) {
                                                 "adminFeedback" -> AdminFeedbackScreen {
                                                     selectedTab = "Stats"

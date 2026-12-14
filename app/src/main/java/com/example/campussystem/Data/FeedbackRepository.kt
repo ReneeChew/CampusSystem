@@ -1,6 +1,8 @@
 package com.example.campussystem.Data
 
+import android.annotation.SuppressLint
 import android.content.Context
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -31,6 +33,7 @@ data class FeedbackNotification(
     val isRead: Boolean = false
 )
 
+@SuppressLint("StaticFieldLeak")
 object FeedbackRepository {
     private const val PREFS_NAME = "campus_feedback_prefs"
     private const val KEY_FEEDBACKS = "feedbacks_json"
@@ -124,11 +127,11 @@ object FeedbackRepository {
         val draftsObject = JSONObject()
         replyDrafts.forEach { (id, draft) -> draftsObject.put(id, draft) }
 
-        prefs.edit()
-            .putString(KEY_FEEDBACKS, feedbackArray.toString())
-            .putString(KEY_NOTIFICATIONS, noticeArray.toString())
-            .putString(KEY_REPLY_DRAFTS, draftsObject.toString())
-            .apply()
+        prefs.edit {
+            putString(KEY_FEEDBACKS, feedbackArray.toString())
+            putString(KEY_NOTIFICATIONS, noticeArray.toString())
+            putString(KEY_REPLY_DRAFTS, draftsObject.toString())
+        }
     }
 
     fun getReplyDraft(feedbackId: String): String {
@@ -216,24 +219,6 @@ object FeedbackRepository {
             saveToPrefs()
             return@withContext item
         }
-    }
-
-    fun addFeedback(userId: String, userName: String, userEmail: String, rating: Int, comment: String): FeedbackItem {
-        loadFromPrefs()
-        val item = FeedbackItem(
-            id = UUID.randomUUID().toString(),
-            userId = userId,
-            userName = userName.ifBlank { "Student" },
-            userEmail = userEmail,
-            rating = rating,
-            comment = comment.trim(),
-            createdAt = getCurrentTimestamp()
-        )
-        synchronized(feedbacks) {
-            feedbacks.add(0, item)
-        }
-        saveToPrefs()
-        return item
     }
 
     suspend fun updateFeedbackAsync(id: String, rating: Int, comment: String): Boolean = withContext(Dispatchers.IO) {
