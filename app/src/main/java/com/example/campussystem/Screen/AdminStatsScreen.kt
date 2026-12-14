@@ -294,7 +294,7 @@ fun AdminStatsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        "User feedback",
+                        "User feedbacks",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = AdminStatsText
