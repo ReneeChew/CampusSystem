@@ -69,6 +69,7 @@ fun AdminCollectionScreen(
             )
 
             // Tab Selector: New Collection vs History
+            @Suppress("DEPRECATION")
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color.White,

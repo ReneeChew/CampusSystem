@@ -69,7 +69,7 @@ private fun validateRemarks(notes: String): String? {
     if (trimmed.isEmpty()) return null
     val letterCount = trimmed.count { it.isLetter() }
     val hasWord = Regex("[a-zA-Z]{2,}").containsMatchIn(trimmed)
-    if (!hasWord || letterCount < 2) return "Please enter valid, readable remarks instead of symbols or numbers."
+    if (!hasWord || (letterCount < 2)) return "Please enter valid, readable remarks instead of symbols or numbers."
     val consecutiveConsonants = Regex("(?i)[bcdfghjklmnpqrstvwxyz]{5,}")
     if (consecutiveConsonants.containsMatchIn(trimmed)) return "Please enter valid, readable remarks instead of random keyboard typing."
     val repeatingChars = Regex("(?i)(.)\\1{4,}")

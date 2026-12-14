@@ -77,7 +77,7 @@ private fun validateRemarks(notes: String): String? {
 
     val letterCount = trimmed.count { it.isLetter() }
     val hasWord = Regex("[a-zA-Z]{2,}").containsMatchIn(trimmed)
-    if (!hasWord || letterCount < 2) {
+    if (!hasWord || (letterCount < 2)) {
         return "Please enter valid, readable remarks instead of symbols or numbers."
     }
 
