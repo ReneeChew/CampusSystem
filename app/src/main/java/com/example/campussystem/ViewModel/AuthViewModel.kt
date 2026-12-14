@@ -60,11 +60,6 @@ class AuthViewModel : ViewModel() {
         loadProfile("Signed in.")
     }
 
-    fun demoLogin(isAdmin: Boolean) = runTask {
-        AuthRepository.demoLogin(isAdmin)
-        loadProfile(if (isAdmin) "Signed in as Demo Admin." else "Signed in as Demo User.")
-    }
-
     fun register(name: String, email: String, password: String) = runTask(errorContext = "register") {
         AuthRepository.register(name, email, password)
 
@@ -79,11 +74,12 @@ class AuthViewModel : ViewModel() {
     }
 
     fun saveProfile(name: String, email: String) = runTask(errorContext = "save_profile") {
-        val userId = AuthRepository.currentUserId()
-            ?: error("Please sign in again.")
+        check(AuthRepository.currentUserId() != null) {
+            "Please sign in again."
+        }
 
         val emailChangeRequested =
-            AuthRepository.updateProfile(userId, name, email)
+            AuthRepository.updateProfile(name, email)
 
         loadProfile(
             if (emailChangeRequested) {
@@ -146,9 +142,9 @@ class AuthViewModel : ViewModel() {
 
         val profile = AuthRepository.getProfile(userId)
 
-        val avatarBytes = profile.avatarPath?.let { path ->
+        val avatarBytes = profile.avatarPath?.let {
             runCatching {
-                AuthRepository.downloadAvatar(path)
+                AuthRepository.downloadAvatar()
             }.getOrNull()
         }
 

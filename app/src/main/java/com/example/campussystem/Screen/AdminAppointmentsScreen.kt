@@ -41,14 +41,13 @@ private val AdminApptsSuccess = Color(0xFF167347)
 private val AdminApptsMuted = Color(0xFF687386)
 
 enum class AdminAppointmentGroup(
-    val priority: Int,
     val title: String
 ) {
-    TODAY(1, "Today's Appointments"),
-    UPCOMING(2, "Upcoming Appointments"),
-    COMPLETED(3, "Completed"),
-    CANCELLED(4, "Cancelled"),
-    EXPIRED(5, "Expired")
+    TODAY("Today's Appointments"),
+    UPCOMING("Upcoming Appointments"),
+    COMPLETED("Completed"),
+    CANCELLED("Cancelled"),
+    EXPIRED("Expired")
 }
 
 private data class CategorizedAdminAppt(
@@ -117,7 +116,7 @@ fun categorizeAndSortAdminAppointments(
         CategorizedAdminAppt(appt, group, dateObj, timeObj)
     }
 
-    return AdminAppointmentGroup.values().associateWith { group ->
+    return AdminAppointmentGroup.entries.associateWith { group ->
         val items = list.filter { it.group == group }
         val sorted = when (group) {
             AdminAppointmentGroup.TODAY -> {

@@ -86,10 +86,6 @@ fun getItemStatusInfo(
                 !effectiveBookingUserId.isNullOrBlank() &&
                 effectiveBookingUserId == currentUserId
 
-        val isReservedByOther = !currentUserId.isNullOrBlank() &&
-                !effectiveBookingUserId.isNullOrBlank() &&
-                effectiveBookingUserId != currentUserId
-
         return when {
             isMyAppointment -> ItemStatusInfo(
                 label = "Your Appointment Scheduled",

@@ -17,13 +17,9 @@ object AuthRepository {
         RegisteredAccountRepository.signIn(email, password)
     }
 
-    suspend fun demoLogin(isAdmin: Boolean) {
-        RegisteredAccountRepository.demoLogin(isAdmin)
-    }
-
     suspend fun getProfile(userId: String): Profile = RegisteredAccountRepository.getProfile()
 
-    suspend fun updateProfile(userId: String, name: String, newEmail: String): Boolean {
+    suspend fun updateProfile(name: String, newEmail: String): Boolean {
         RegisteredAccountRepository.updateProfile(name, newEmail)
         return false
     }
@@ -32,7 +28,7 @@ object AuthRepository {
         RegisteredAccountRepository.uploadAvatar(jpegBytes)
     }
 
-    suspend fun downloadAvatar(path: String): ByteArray =
+    suspend fun downloadAvatar(): ByteArray =
         RegisteredAccountRepository.downloadAvatar()
 
     suspend fun changePassword(currentPassword: String, newPassword: String) {

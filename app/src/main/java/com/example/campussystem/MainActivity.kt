@@ -3,6 +3,7 @@ package com.example.campussystem
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,9 +13,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.AnimatedVisibility
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.BarChart
@@ -24,6 +29,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
+
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -33,20 +39,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+
+import com.example.campussystem.ui.theme.CampusSystemTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+
 import com.example.campussystem.Screen.AuthScreen
 import com.example.campussystem.Screen.HomeScreen
 import com.example.campussystem.Screen.HomeItem
@@ -63,7 +71,6 @@ import com.example.campussystem.Screen.AdminCollectionScreen
 import com.example.campussystem.Screen.AdminFeedbackScreen
 import com.example.campussystem.Screen.AdminStatsScreen
 
-import com.example.campussystem.ui.theme.CampusSystemTheme
 import com.example.campussystem.Data.FeedbackRepository
 import com.example.campussystem.Data.RegisteredAccountRepository
 import com.example.campussystem.ViewModel.AuthViewModel
@@ -279,7 +286,7 @@ class MainActivity : ComponentActivity() {
                                         AnimatedContent(
                                             targetState = Triple(baseTab, false, itemState),
                                             modifier = Modifier.fillMaxSize(),
-                                            contentKey = { (tab, inReportFlow, reportState) ->
+                                            contentKey = { (tab, _, _) ->
                                                 tab to "main"
                                             },
                                             transitionSpec = {

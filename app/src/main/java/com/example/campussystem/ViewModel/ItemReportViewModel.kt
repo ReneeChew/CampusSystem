@@ -157,11 +157,6 @@ class ItemReportViewModel : ViewModel() {
         _state.value = _state.value.copy(page = "detail", selected = report, fromNotifications = false)
     }
 
-    fun showNotifications() = runTask {
-        refreshData()
-        _state.value = _state.value.copy(page = "notifications")
-    }
-
     fun showNotificationsList() {
         _state.value = _state.value.copy(page = "list", selected = null, error = null, fromNotifications = false)
     }
@@ -241,45 +236,6 @@ class ItemReportViewModel : ViewModel() {
         _state.value = _state.value.copy(
             savedItems = updated,
             message = "Removed from watchlist successfully"
-        )
-    }
-
-    fun scheduleAppointment(reportId: String, itemName: String, location: String, date: String, time: String) = runTask {
-        ItemReportRepository.scheduleAppointment(reportId, itemName, location, date, time)
-        refreshData()
-        val currentSelected = _state.value.selected
-        val refreshedSelected = if (currentSelected != null && currentSelected.id == reportId) {
-            runCatching { ItemReportRepository.get(reportId) }.getOrNull() ?: currentSelected.copy(status = "reserved")
-        } else currentSelected
-        _state.value = _state.value.copy(
-            selected = refreshedSelected,
-            message = "Appointment scheduled successfully."
-        )
-    }
-
-    fun rescheduleAppointment(appointmentId: String, newDate: String, newTime: String) = runTask {
-        val appt = ItemReportRepository.rescheduleAppointment(appointmentId, newDate, newTime)
-        refreshData()
-        val currentSelected = _state.value.selected
-        val refreshedSelected = if (currentSelected != null && currentSelected.id == appt.reportId) {
-            runCatching { ItemReportRepository.get(appt.reportId) }.getOrNull() ?: currentSelected.copy(status = "reserved")
-        } else currentSelected
-        _state.value = _state.value.copy(
-            selected = refreshedSelected,
-            message = "Appointment rescheduled successfully."
-        )
-    }
-
-    fun cancelAppointment(appointmentId: String) = runTask {
-        val appt = ItemReportRepository.cancelAppointment(appointmentId)
-        refreshData()
-        val currentSelected = _state.value.selected
-        val refreshedSelected = if (currentSelected != null && currentSelected.id == appt.reportId) {
-            runCatching { ItemReportRepository.get(appt.reportId) }.getOrNull() ?: currentSelected.copy(status = "Available")
-        } else currentSelected
-        _state.value = _state.value.copy(
-            selected = refreshedSelected,
-            message = "Appointment cancelled."
         )
     }
 
@@ -434,67 +390,6 @@ class ItemReportViewModel : ViewModel() {
             }
         )
         resolveRecentItems(_state.value.recentlyViewedIds)
-    }
-
-    fun loadCollectionRecords() = runTask {
-        val records = CollectionRecordRepository.listCollectionRecords()
-        _state.value = _state.value.copy(collectionRecords = records)
-    }
-
-    fun createCollectionRecord(
-        reportId: String,
-        collectorName: String,
-        collectorEmail: String,
-        collectorId: String,
-        notes: String,
-        onSuccess: () -> Unit
-    ) = runTask {
-        CollectionRecordRepository.createCollectionRecord(
-            reportId = reportId,
-            collectorName = collectorName,
-            collectorEmail = collectorEmail,
-            collectorId = collectorId,
-            notes = notes
-        )
-        refreshData()
-        _state.value = _state.value.copy(
-            message = "Collection record saved successfully."
-        )
-        onSuccess()
-    }
-
-    fun updateCollectionRecord(
-        recordId: String,
-        collectorName: String,
-        collectorEmail: String,
-        collectorId: String,
-        notes: String,
-        onSuccess: () -> Unit
-    ) = runTask {
-        CollectionRecordRepository.updateCollectionRecord(
-            recordId = recordId,
-            collectorName = collectorName,
-            collectorEmail = collectorEmail,
-            collectorId = collectorId,
-            notes = notes
-        )
-        refreshData()
-        _state.value = _state.value.copy(
-            message = "Collection record updated successfully."
-        )
-        onSuccess()
-    }
-
-    fun deleteCollectionRecord(
-        recordId: String,
-        onSuccess: () -> Unit
-    ) = runTask {
-        CollectionRecordRepository.deleteCollectionRecord(recordId)
-        refreshData()
-        _state.value = _state.value.copy(
-            message = "Collection record deleted and item restored."
-        )
-        onSuccess()
     }
 
     suspend fun getSlotAvailability(date: String): List<com.example.campussystem.Data.TimeSlotAvailability> {
